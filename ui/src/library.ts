@@ -46,7 +46,7 @@ function tagsFor(item: Item): string[] {
   if (on.length && screens.length === 1) tags.push("On screen");
   else if (on.length > 1 && on.length === screens.length) tags.push(isSpanning(item) ? "Across screens" : "All screens");
   else tags.push(...on.map((number) => `Screen ${number}`));
-  if (item.animated) tags.push(item.height >= 2160 ? "Moving, 4K" : "Moving");
+  if (item.animated) tags.push(Math.min(item.width, item.height) >= 2160 ? "Moving, 4K" : "Moving");
   if (overrideFor(item.path).excluded) tags.push("Left out");
   return tags;
 }

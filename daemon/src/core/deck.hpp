@@ -71,7 +71,8 @@ public:
     bool cycle_complete() const noexcept { return shown_.size() >= order_.size(); }
     void reshuffle() { begin_cycle(); }
 
-    // The library picture the deck last gave this display, if it is still in the library.
+    // The library picture this display last got, if it is still in the library. It can be one that is left out
+    // of the slideshow and was chosen by hand.
     std::optional<std::filesystem::path> current_on(const std::wstring& display_id) const;
 
     // Records a manually applied wallpaper on one display without advancing the deck order.
@@ -98,7 +99,11 @@ private:
     const DeckItem* least_recent_eligible(const DisplayInfo& display, const KeySet& selected,
                                           bool allow_blocked = false) const;
 
+    // A picture in the library, whether or not it is left out of the slideshow.
+    const DeckItem* in_library(const Key& key) const;
+
     ItemMap items_;
+    ItemMap left_out_;  // never dealt, but one can be on a display
     std::vector<Key> order_;
     KeySet shown_;
     std::map<std::wstring, Key> current_;

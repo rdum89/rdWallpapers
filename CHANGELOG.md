@@ -10,6 +10,7 @@
 
 ### Better
 - Moving wallpapers start again without a pause.
+- A wallpaper you set yourself comes back after a restart, also when it is left out of the slideshow.
 
 ## 1.0.1
 

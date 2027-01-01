@@ -750,8 +750,9 @@ struct Animator::Player {
                         wlog::warn("Animator: no playable video frames in " + utf8_name(media));
                         return RunOutcome::stopped;
                     }
-                    // The next round starts when the last frame has had its time.
-                    base_wall += std::chrono::microseconds((last_ts - base_ts + last_duration) / 10);
+                    // The next round starts when the last frame has had its time, or now if that frame was not seen.
+                    if (base_ts < 0) base_wall = Clock::now();
+                    else base_wall += std::chrono::microseconds((last_ts - base_ts + last_duration) / 10);
                     base_ts = -1;
                     joining = true;
                     VideoStart start;

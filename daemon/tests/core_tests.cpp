@@ -414,6 +414,22 @@ void deck_preview_and_current() {
     }
     deck.set_current(L"tv", fs::path(L"C:\\lib\\0.png"));
     CHECK(deck.current_on(L"tv") == fs::path(L"C:\\lib\\0.png"));
+    // One left out of the slideshow can still be set by hand. It is remembered after a restart, and never dealt.
+    auto pictures = numbered(4);
+    pictures.push_back(excluded);
+    deck.reconcile(pictures);
+    deck.set_current(L"tv", excluded.image.path);
+    CHECK(deck.current_on(L"tv") == excluded.image.path);
+    const auto state = fresh_dir("left_out_state") / "deck.json";
+    DeckRuntimeState runtime;
+    CHECK(!deck.save_state(state, runtime));
+    ShuffledDeck restarted(5);
+    restarted.reconcile(pictures);
+    CHECK(!restarted.load_state(state, runtime));
+    CHECK(restarted.current_on(L"tv") == excluded.image.path);
+    for (int i = 0; i < 12; ++i) {
+        for (const auto& assignment : restarted.next(kDisplays)) CHECK(assignment.image != excluded.image.path);
+    }
     deck.reconcile({});  // pictures removed from the library are no longer reported
     CHECK(!deck.current_on(L"primary").has_value());
     CHECK(!deck.current_on(L"tv").has_value());

@@ -1,36 +1,45 @@
 # rdWallpapers
 
-rdWallpapers changes your Windows desktop wallpaper using your own pictures and videos, on one screen or several.
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdum89)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**[Download rdWallpapers](https://github.com/rdum89/rdWallpapers/releases/latest)**
+Lightweight Windows wallpaper app that gives every screen a picture or moving wallpaper that suits it, and stays out of the way.
 
-## What it does
+![The rdWallpapers window, with one wide picture shown across two screens](assets/screenshot.png)
 
-- Changes your wallpaper on a timer, from every minute to every week
-- Gives each screen a picture that suits it, or spreads a wide picture across all of them
-- Plays MP4, GIF, WebP and WebM files as moving wallpapers
-- Shows you a picture on your screens before you use it
-- Comes with a moving aquarium, in the spirit of the screensavers on 1990s magazine CD-ROMs
-- Waits while a full-screen game is running
+## Download
 
-No account and no ads. Your pictures stay on your PC.
+Get `rdWallpapers-1.0.0-win-x64.zip` from the [Releases](https://github.com/rdum89/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
 
-## Install
+1. Right-click the zip and choose **Extract All**.
+2. Open the extracted folder and double-click `rdWallpapers-Setup-1.0.0.exe`.
+3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because the app isn't signed.
 
-1. Open the [download page](https://github.com/rdum89/rdWallpapers/releases/latest). Under "Assets", click `rdWallpapers-1.0.0-win-x64.zip`.
-2. Right-click the downloaded zip and choose **Extract All**.
-3. Open the extracted folder and double-click `rdWallpapers-Setup-1.0.0.exe`.
-4. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because the app isn't signed.
-5. Click **Choose folder** and choose a folder of pictures.
+## Features
 
-You need 64-bit Windows 10 (version 1809 or later) or Windows 11. You don't need to be an administrator.
+- **See it first:** Your screens are shown to scale at the top of the window. Click a picture to try it on them before you set it.
+- **Made for more than one screen:** Set a picture on one screen, or spread one wide picture across all of them.
+- **Moving wallpapers:** Plays MP4, WebM, GIF and WebP files behind your desktop icons.
+- **Slideshow:** Changes your wallpaper as often as every minute or as rarely as every week, or never.
+- **Small pictures look right:** They get a picture frame instead of being stretched.
+- **Light on your PC:** Moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
+- **Private:** No account, no ads and no tracking. Your pictures stay on your PC.
 
-## Good to know
+## Aquarium included
 
-- To open rdWallpapers again, click its icon near the clock.
-- Uninstalling puts your old wallpaper back. If you have deleted that picture, you get the standard Windows one.
-- Some PCs need a free extension from the Microsoft Store for WebP or WebM files.
-- Help with common problems is in `START HERE.txt`, inside the zip.
+An original moving aquarium comes with the app, in the spirit of the screensavers on 1990s magazine CD-ROMs.
+
+![The moving aquarium wallpaper](assets/aquarium.webp)
+
+## Usage
+
+1. Click **Choose folder** and choose a folder of pictures.
+2. Click a picture to see it on your screens.
+3. Click **Set on screen 1**, **Set on screen 2** or **Set across both**.
+
+Right-click the icon near the clock for **Open rdWallpapers**, **Next picture** and **Exit**.
+
+Uninstalling puts your old wallpaper back. If you have deleted that picture, you get the standard Windows one. Some PCs need a free extension from the Microsoft Store for WebP or WebM files. `START HERE.txt`, inside the zip, covers other common problems.
 
 ## How it works
 
@@ -43,7 +52,7 @@ Two programs, so little stays running:
 
 Settings, thumbnails and the log are in the `data` folder next to the programs, in `%LOCALAPPDATA%\Programs\rdWallpapers`.
 
-## Build it yourself
+## Build & Test
 
 You need Visual Studio 2022 with C++ tools, [vcpkg](https://vcpkg.io), Node.js, Rust and Inno Setup 6.
 
@@ -55,10 +64,12 @@ npm ci --prefix ui
 
 The setup file is written to `installer\Output`. See [CONTRIBUTING.md](CONTRIBUTING.md) for tests.
 
+## Third-Party Notices
+
+The licences of the open-source parts are listed in [THIRD-PARTY-NOTICES.txt](installer/THIRD-PARTY-NOTICES.txt).
+
 ## Support
 
-Enjoying the app? You can [support me on Ko-fi](https://ko-fi.com/rdum89). Totally optional!
+rdWallpapers is free and open-source: no paywalls, no catch. If you enjoy it, you can leave a tip on Ko-fi. Totally optional; even a ⭐ on the repo helps!
 
-## Licence
-
-[MIT](LICENSE): free to use, change and share if you keep the copyright notice. The open-source parts it uses are listed in [THIRD-PARTY-NOTICES.txt](installer/THIRD-PARTY-NOTICES.txt).
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdum89)

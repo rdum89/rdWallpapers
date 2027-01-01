@@ -309,7 +309,7 @@ struct Preparer {
     std::uint64_t stamp;
     core::Colour background;
     std::vector<std::pair<std::wstring, fs::path>> prepared;  // monitor id, prepared file
-    std::vector<std::tuple<std::wstring, core::ScreenRect, fs::path>> animated;  // monitor id, rect, media path
+    std::vector<app::Animator::Assignment> animated;
     PictureMap sources;                                         // monitor id, library picture
     bool cannot_save = false;
     std::optional<fs::path> failed_media;  // set by apply when an animated file cannot start
@@ -364,8 +364,10 @@ struct Preparer {
             return false;
         };
         const auto& config = session.config;
+        const auto& item = session.by_path.at(core::override_key(assignment.image));
         // On one screen there is nothing to span, so the picture's own fit, frame and position apply.
-        if (assignment.panoramic && targets.size() > 1) {
+        const bool across = assignment.panoramic && targets.size() > 1;
+        if (across && !item.image.animated) {
             std::vector<core::ScreenRect> screens;
             for (const auto& target : targets) screens.push_back(target.rect);
             const auto result = core::render_panoramic(assignment.image, screens, config.bezel_offset_px,
@@ -375,12 +377,11 @@ struct Preparer {
                 save(targets[i].id, result.canvases[i], assignment.image);
             return true;
         }
-        const auto& item = session.by_path.at(core::override_key(assignment.image));
         if (item.image.animated) {
             std::error_code ec;
             if (!fs::is_regular_file(assignment.image, ec)) return rejected("file not found");
             for (const auto& target : targets) {
-                animated.emplace_back(target.id, target.rect, assignment.image);
+                animated.push_back({target.id, target.rect, assignment.image, across, config.bezel_offset_px});
                 sources[target.id] = assignment.image;
             }
             return true;
@@ -429,10 +430,12 @@ struct Preparer {
         }
         if (!prepared.empty()) {
             desktop.use_fill_position();
+            std::vector<std::wstring> covered;
             for (const auto& [id, file] : prepared) {
                 desktop.set(id, file);
-                if (animator) animator->stop(id);
+                covered.push_back(id);
             }
+            if (animator) animator->stop(covered);
             for (const auto& [id, file] : prepared) core::prune_cache(folder, core::cache_prefix(id), 3);
         }
         if (record_history) {
@@ -441,7 +444,7 @@ struct Preparer {
         }
         for (const auto& [id, source] : sources) session.showing[id] = source;
         for (const auto& [id, file] : prepared) session.showing_files[id] = file;
-        for (const auto& [id, rect, media] : animated) session.showing_files.erase(id);
+        for (const auto& moving : animated) session.showing_files.erase(moving.monitor_id);
         return true;
     }
 };
@@ -539,10 +542,6 @@ bool assign_picture(app::DesktopWallpaper& desktop, Session& session, const fs::
     core::DeckAssignment assignment;
     assignment.image = item.image.path;
     if (target == L"*span*") {
-        if (item.image.animated) {
-            wlog::warn("Cannot span " + utf8(picture.filename()) + ": an animated wallpaper plays on one screen at a time.");
-            return false;
-        }
         if (displays.empty()) {
             wlog::warn("Cannot span " + utf8(picture.filename()) + ": no displays detected.");
             return false;
@@ -570,6 +569,28 @@ bool assign_picture(app::DesktopWallpaper& desktop, Session& session, const fs::
     return true;
 }
 
+// The picture in `showing` that goes across all the screens, if every screen has the same one.
+const core::DeckItem* spanning_item(const Session& session, const std::vector<app::Monitor>& monitors,
+                                    const PictureMap& showing) {
+    if (monitors.size() < 2) return nullptr;
+    const core::DeckItem* shared = nullptr;
+    for (const auto& monitor : monitors) {
+        const auto shown = showing.find(monitor.id);
+        if (shown == showing.end()) return nullptr;
+        const auto found = session.by_path.find(core::override_key(shown->second));
+        if (found == session.by_path.end() || (shared && shared != &found->second)) return nullptr;
+        shared = &found->second;
+    }
+    return core::ShuffledDeck::panoramic(*shared) ? shared : nullptr;
+}
+
+std::vector<app::Animator::Assignment> play_across(const fs::path& media, const std::vector<app::Monitor>& monitors,
+                                                   int gap) {
+    std::vector<app::Animator::Assignment> result;
+    for (const auto& monitor : monitors) result.push_back({monitor.id, monitor.rect, media, true, gap});
+    return result;
+}
+
 // Re-renders the currently displayed wallpaper(s) after config/overrides reload.
 bool reapply_current(app::DesktopWallpaper& desktop, Session& session, app::Animator& animator) {
     if (session.showing.empty()) return true;
@@ -577,44 +598,18 @@ bool reapply_current(app::DesktopWallpaper& desktop, Session& session, app::Anim
     const auto displays = work.displays();
     if (displays.empty()) return true;
 
-    std::vector<const core::DeckItem*> shown_items;
-    shown_items.reserve(displays.size());
-    bool all_same_still = displays.size() >= 2;
-    std::wstring first_key;
-    for (const auto& d : displays) {
-        const auto showing_it = session.showing.find(d.id);
-        if (showing_it == session.showing.end()) {
-            all_same_still = false;
-            break;
+    if (const auto* whole = spanning_item(session, work.monitors, session.showing)) {
+        const int gap = session.config.bezel_offset_px;
+        if (whole->image.animated && animator.plays_across(whole->image.path, gap)) return true;
+        core::DeckAssignment assignment;
+        assignment.image = whole->image.path;
+        for (const auto& d : displays) assignment.display_ids.push_back(d.id);
+        assignment.panoramic = true;
+        if (!work.prepare(assignment) || work.cannot_save) {
+            work.discard();
+            return false;
         }
-        const auto key = core::override_key(showing_it->second);
-        const auto item_it = session.by_path.find(key);
-        if (item_it == session.by_path.end() || item_it->second.image.animated) {
-            all_same_still = false;
-            break;
-        }
-        if (first_key.empty()) first_key = key;
-        else if (key != first_key) all_same_still = false;
-        shown_items.push_back(&item_it->second);
-    }
-
-    if (all_same_still && !shown_items.empty()) {
-        const auto& item = *shown_items.front();
-        const bool spans = item.span_both_screens.value_or(
-            item.force_panoramic ||
-            (item.fit_mode && *item.fit_mode == "span") ||
-            (item.image.height > 0 && static_cast<double>(item.image.width) / item.image.height >= 2.4));
-        if (spans) {
-            core::DeckAssignment assignment;
-            assignment.image = item.image.path;
-            for (const auto& d : displays) assignment.display_ids.push_back(d.id);
-            assignment.panoramic = true;
-            if (!work.prepare(assignment) || work.cannot_save) {
-                work.discard();
-                return false;
-            }
-            return work.apply(desktop, true, &animator, false);
-        }
+        return work.apply(desktop, true, &animator, false);
     }
 
     for (const auto& d : displays) {
@@ -662,9 +657,11 @@ bool show_previous(app::DesktopWallpaper& desktop, Session& session, app::Animat
         return false;
     }
     std::vector<std::pair<std::wstring, fs::path>> earlier_static;
-    std::vector<std::tuple<std::wstring, core::ScreenRect, fs::path>> earlier_anim;
+    std::vector<app::Animator::Assignment> earlier_anim;
     std::error_code ec;
-    for (const auto& monitor : desktop.monitors()) {
+    const auto monitors = desktop.monitors();
+    auto pictures = session.showing;  // as it will be afterwards
+    for (const auto& monitor : monitors) {
         const auto prev_src = session.before.find(monitor.id);
         if (prev_src == session.before.end()) continue;
         const auto curr_src = session.showing.find(monitor.id);
@@ -673,14 +670,20 @@ bool show_previous(app::DesktopWallpaper& desktop, Session& session, app::Animat
         const auto prev_file = session.before_files.find(monitor.id);
         if (prev_file != session.before_files.end() && fs::is_regular_file(prev_file->second, ec)) {
             earlier_static.emplace_back(monitor.id, prev_file->second);
+            pictures[monitor.id] = prev_src->second;
             continue;
         }
         const auto item_it = session.by_path.find(core::override_key(prev_src->second));
         if (item_it != session.by_path.end() && item_it->second.image.animated &&
             fs::is_regular_file(prev_src->second, ec)) {
-            earlier_anim.emplace_back(monitor.id, monitor.rect, prev_src->second);
+            earlier_anim.push_back({monitor.id, monitor.rect, prev_src->second});
+            pictures[monitor.id] = prev_src->second;
         }
     }
+    // One that went across all the screens goes across them again, also where it is still playing.
+    if (const auto* whole = spanning_item(session, monitors, pictures);
+        whole && whole->image.animated && !earlier_anim.empty())
+        earlier_anim = play_across(whole->image.path, monitors, session.config.bezel_offset_px);
     if (earlier_static.empty() && earlier_anim.empty()) {
         wlog::warn("There is no earlier picture to go back to.");
         return false;
@@ -698,14 +701,16 @@ bool show_previous(app::DesktopWallpaper& desktop, Session& session, app::Animat
             if (!old.empty()) previous->insert(std::move(old));
         }
     };
-    for (const auto& assignment : earlier_anim) record_restore(std::get<0>(assignment));
+    for (const auto& moving : earlier_anim) record_restore(moving.monitor_id);
     if (!earlier_static.empty()) {
         desktop.use_fill_position();
+        std::vector<std::wstring> covered;
         for (const auto& [id, file] : earlier_static) {
             desktop.set(id, file);
-            animator.stop(id);
+            covered.push_back(id);
             record_restore(id);
         }
+        animator.stop(covered);
     }
     wlog::info("showing the previous pictures");
     return true;
@@ -910,7 +915,7 @@ struct Daemon {
     struct PrefetchedTick {
         core::ShuffledDeck next_deck;
         std::vector<std::pair<std::wstring, fs::path>> prepared;
-        std::vector<std::tuple<std::wstring, core::ScreenRect, fs::path>> animated;
+        std::vector<app::Animator::Assignment> animated;
         PictureMap sources;
         std::vector<core::DisplayInfo> displays;
         fs::path folder;
@@ -1262,9 +1267,9 @@ struct Daemon {
             if (!valid) break;
             if (!fs::is_regular_file(file, ec)) valid = false;
         }
-        for (const auto& [id, rect, media] : prefetched->animated) {
+        for (const auto& moving : prefetched->animated) {
             if (!valid) break;
-            if (!fs::is_regular_file(media, ec)) valid = false;
+            if (!fs::is_regular_file(moving.media, ec)) valid = false;
         }
         if (!valid) {
             clear_prefetch();
@@ -1283,10 +1288,12 @@ struct Daemon {
         }
         if (!prefetched->prepared.empty()) {
             desktop.use_fill_position();
+            std::vector<std::wstring> covered;
             for (const auto& [id, file] : prefetched->prepared) {
                 desktop.set(id, file);
-                animator.stop(id);
+                covered.push_back(id);
             }
+            animator.stop(covered);
             for (const auto& [id, file] : prefetched->prepared)
                 core::prune_cache(prefetched->folder, core::cache_prefix(id), 3);
         }
@@ -1294,7 +1301,7 @@ struct Daemon {
         session.before_files = session.showing_files;
         for (const auto& [id, source] : prefetched->sources) session.showing[id] = source;
         for (const auto& [id, file] : prefetched->prepared) session.showing_files[id] = file;
-        for (const auto& [id, rect, media] : prefetched->animated) session.showing_files.erase(id);
+        for (const auto& moving : prefetched->animated) session.showing_files.erase(moving.monitor_id);
         session.deck = std::move(prefetched->next_deck);
         prefetched.reset();
         wlog::info("applied prefetched wallpaper");
@@ -1368,13 +1375,20 @@ struct Daemon {
     }
     void restart_animations(app::DesktopWallpaper& desktop) {
         std::error_code ec;
-        for (const auto& monitor : desktop.monitors()) {
+        const auto monitors = desktop.monitors();
+        if (const auto* whole = spanning_item(session, monitors, session.showing);
+            whole && whole->image.animated && fs::is_regular_file(whole->image.path, ec)) {
+            if (animator.start_group(play_across(whole->image.path, monitors, session.config.bezel_offset_px)))
+                problem("Cannot resume animated wallpaper " + utf8(whole->image.path.filename()), false);
+            return;
+        }
+        for (const auto& monitor : monitors) {
             const auto it = session.showing.find(monitor.id);
             if (it == session.showing.end()) continue;
             const auto item_it = session.by_path.find(core::override_key(it->second));
             if (item_it != session.by_path.end() && item_it->second.image.animated &&
                 fs::is_regular_file(it->second, ec)) {
-                if (!animator.start(monitor.id, monitor.rect, it->second))
+                if (animator.start_group({{monitor.id, monitor.rect, it->second}}))
                     problem("Cannot resume animated wallpaper " + utf8(it->second.filename()), false);
             }
         }

@@ -183,7 +183,6 @@ export const allScreens = () => (monitors().length === 2 ? "both" : "all");
 export const isSmall = (item: Item, monitor: Monitor) =>
   item.width < Math.min(monitor.width, 2560) || item.height < Math.min(monitor.height, 1440);
 export function isSpanning(item: Item): boolean {
-  if (item.animated) return false;
   const own = overrideFor(item.path);
   if (own.span_both_screens !== undefined) return own.span_both_screens;
   return !!own.force_panoramic || own.fit_mode === "span" || (item.height > 0 && item.width / item.height >= 2.4);

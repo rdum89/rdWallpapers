@@ -18,7 +18,7 @@ Get `rdWallpapers-1.0.1-win-x64.zip` from the [Releases](https://github.com/rdum
 ## Features
 
 - **See it first:** Your screens are shown to scale at the top of the window. Click a picture to try it on them before you set it.
-- **Made for more than one screen:** Set a picture on one screen, or spread one wide picture across all of them.
+- **Made for more than one screen:** Set a picture on one screen, or spread one wide picture or moving wallpaper across all of them.
 - **Moving wallpapers:** Plays MP4, WebM, GIF and WebP files behind your desktop icons.
 - **Slideshow:** Changes your wallpaper as often as every minute or as rarely as every week, or never.
 - **Small pictures look right:** They get a picture frame instead of being stretched.

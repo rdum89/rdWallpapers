@@ -51,6 +51,17 @@ Placement place_framed(Size image, Size screen, int margin, double offset_x = 0.
 // that are side by side.
 std::vector<Placement> place_panoramic(Size image, const std::vector<ScreenRect>& screens, int bezel_gap);
 
+// A part of a picture, in the picture's own pixels.
+struct Crop {
+    std::uint32_t x = 0;
+    std::uint32_t y = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+
+// The same layout as place_panoramic, as the part of the picture each screen shows.
+std::vector<Crop> panoramic_crops(Size image, const std::vector<ScreenRect>& screens, int bezel_gap);
+
 struct Colour {
     std::uint8_t red = 0;
     std::uint8_t green = 0;

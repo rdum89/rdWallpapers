@@ -81,6 +81,9 @@ public:
     // a panoramic picture spans every display; another goes to each display it suits.
     static std::vector<DeckAssignment> preview(const DeckItem& item, const std::vector<DisplayInfo>& displays);
 
+    // Whether a picture or moving wallpaper goes across all screens when there is more than one.
+    static bool panoramic(const DeckItem& item);
+
 private:
     using Key = std::wstring;
     using KeySet = std::set<Key, CaseInsensitivePathLess>;
@@ -88,7 +91,6 @@ private:
     using LastShownMap = std::map<Key, std::uint64_t, CaseInsensitivePathLess>;
 
     static Key key_for(const std::filesystem::path& path);
-    static bool panoramic(const DeckItem& item);
     static bool eligible(const DeckItem& item, const DisplayInfo& display);
     void begin_cycle();
     void mark_shown(const Key& key, const std::vector<std::wstring>& display_ids);

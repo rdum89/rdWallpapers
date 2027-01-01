@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <cstddef>
 #include <set>
 #include <stdexcept>
@@ -225,6 +226,25 @@ std::vector<Placement> place_panoramic(Size image, const std::vector<ScreenRect>
         placements.push_back({x, y, width, height});
     }
     return placements;
+}
+
+std::vector<Crop> panoramic_crops(Size image, const std::vector<ScreenRect>& screens, int bezel_gap) {
+    std::vector<Crop> crops;
+    const auto placements = place_panoramic(image, screens, bezel_gap);
+    for (std::size_t i = 0; i < placements.size(); ++i) {
+        const auto& placed = placements[i];
+        // From screen pixels back to picture pixels. Each part keeps at least one pixel inside the picture.
+        const auto part = [](int offset, std::uint32_t screen, std::uint32_t scaled, std::uint32_t full) {
+            const double ratio = static_cast<double>(full) / static_cast<double>(scaled);
+            const auto from = std::clamp<long long>(std::llround(-static_cast<double>(offset) * ratio), 0, full - 1LL);
+            const auto size = std::clamp<long long>(std::llround(static_cast<double>(screen) * ratio), 1, full - from);
+            return std::pair{static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(size)};
+        };
+        const auto [x, width] = part(placed.x, screens[i].width, placed.width, image.width);
+        const auto [y, height] = part(placed.y, screens[i].height, placed.height, image.height);
+        crops.push_back({x, y, width, height});
+    }
+    return crops;
 }
 
 std::optional<Colour> parse_colour(const std::string& text) {

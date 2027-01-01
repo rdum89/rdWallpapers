@@ -105,7 +105,6 @@ ShuffledDeck::Key ShuffledDeck::key_for(const std::filesystem::path& path) {
 }
 
 bool ShuffledDeck::panoramic(const DeckItem& item) {
-    if (item.image.animated) return false;
     if (item.span_both_screens.has_value()) return *item.span_both_screens;
     return item.force_panoramic || item.fit_mode == "span" || (item.image.height != 0 &&
         static_cast<double>(item.image.width) / item.image.height >= 2.4);

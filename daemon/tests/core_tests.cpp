@@ -562,6 +562,29 @@ void layout_panoramic_follows_screen_arrangement() {
     CHECK(same(flipped.at(1), 0, 0, 7680, 2160));
 }
 
+// The parts of a moving wallpaper that go on each screen.
+void layout_panoramic_crops_split_the_picture() {
+    const auto is = [](const Crop& c, std::uint32_t x, std::uint32_t y, std::uint32_t w, std::uint32_t h) {
+        return c.x == x && c.y == y && c.width == w && c.height == h;
+    };
+    // Two 16:9 screens of different sizes each get exactly half of a 32:9 picture.
+    auto parts = panoramic_crops({3840, 1080}, {{0, 0, 2560, 1440}, {2560, -359, 3840, 2160}}, 0);
+    CHECK(parts.size() == 2 && is(parts.at(0), 0, 0, 1920, 1080) && is(parts.at(1), 1920, 0, 1920, 1080));
+    parts = panoramic_crops({3840, 1080}, {{0, 0, 2560, 1440}, {-3840, -359, 3840, 2160}}, 0);
+    CHECK(parts.size() == 2 && is(parts.at(0), 1920, 0, 1920, 1080) && is(parts.at(1), 0, 0, 1920, 1080));
+    // A 16:9 picture loses its top and bottom; an ultrawide next to a 16:9 screen gets the larger share.
+    parts = panoramic_crops({3840, 2160}, {{0, 0, 1920, 1080}, {1920, 0, 1920, 1080}}, 0);
+    CHECK(parts.size() == 2 && is(parts.at(0), 0, 540, 1920, 1080) && is(parts.at(1), 1920, 540, 1920, 1080));
+    parts = panoramic_crops({3840, 1080}, {{0, 0, 3440, 1440}, {3440, 0, 1920, 1080}}, 0);
+    CHECK(parts.size() == 2 && parts.at(0).width > parts.at(1).width);
+    // One above the other, and every part stays inside the picture even with a large gap.
+    parts = panoramic_crops({1920, 2160}, {{0, 0, 1920, 1080}, {0, 1080, 1920, 1080}}, 0);
+    CHECK(parts.size() == 2 && is(parts.at(0), 0, 0, 1920, 1080) && is(parts.at(1), 0, 1080, 1920, 1080));
+    for (const auto& part : panoramic_crops({3840, 1080}, {{0, 0, 2560, 1440}, {2560, -359, 3840, 2160}}, 300))
+        CHECK(part.width > 0 && part.x + part.width <= 3840 && part.height > 0 && part.y + part.height <= 1080);
+    CHECK(panoramic_crops({0, 0}, {{0, 0, 1920, 1080}}, 0).empty());
+}
+
 // Screens that are not side by side (overlapping x-ranges) fall back to the bounding-box layout
 // instead of the single-row strip model, so each screen gets the part of the picture it actually
 // sits under rather than a horizontal slice as if every screen were in one row.
@@ -671,10 +694,17 @@ void deck_span_is_panoramic() {
     CHECK(assignments.size() == 1 && assignments[0].panoramic);
     auto video = item(L"wide.mp4", 3840, 1080, true);
     video.span_both_screens = true;
-    const auto on_primary = ShuffledDeck::preview(video, kDisplays);  // never spanned; too low for the TV
-    CHECK(on_primary.size() == 1 && !on_primary[0].panoramic);
-    const auto matching = ShuffledDeck::preview(video, {{L"wide", 3840, 1080, true}});
-    CHECK(matching.size() == 1 && !matching[0].panoramic);
+    auto shown = ShuffledDeck::preview(video, kDisplays);
+    CHECK(shown.size() == 1 && shown[0].panoramic && shown[0].display_ids.size() == 2);
+    video.span_both_screens.reset();  // wide enough to span without being asked
+    shown = ShuffledDeck::preview(video, kDisplays);
+    CHECK(shown.size() == 1 && shown[0].panoramic);
+    video.span_both_screens = false;  // too low for the TV when it is not spanned
+    shown = ShuffledDeck::preview(video, kDisplays);
+    CHECK(shown.size() == 1 && !shown[0].panoramic);
+    const auto ordinary = item(L"ordinary.mp4", 3840, 2160, true);
+    shown = ShuffledDeck::preview(ordinary, kDisplays);
+    CHECK(shown.size() == 2 && !shown[0].panoramic && !shown[1].panoramic);
 }
 
 void tick_chooses_fit_or_frame() {
@@ -778,6 +808,7 @@ int main() {
         {"scanner_indexes_supported_files", scanner_indexes_supported_files},
         {"layout_fit_modes_and_frames", layout_fit_modes_and_frames},
         {"layout_panoramic_follows_screen_arrangement", layout_panoramic_follows_screen_arrangement},
+        {"layout_panoramic_crops_split_the_picture", layout_panoramic_crops_split_the_picture},
         {"layout_panoramic_handles_stacked_screens", layout_panoramic_handles_stacked_screens},
         {"frame_styles_from_config", frame_styles_from_config},
         {"compositor_renders_expected_pixels", compositor_renders_expected_pixels},

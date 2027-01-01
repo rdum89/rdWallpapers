@@ -130,7 +130,7 @@ function barControls(): Node[] {
   const settings = overrideFor(item.path);
   const spanning = isSpanning(item) && monitors().length > 1;
   const nodes: (Node | false)[] = [
-    monitors().length > 1 && !item.animated &&
+    monitors().length > 1 &&
       el("button", { class: "btn main", "data-id": "span", onclick: () => void put(item, null) }, `Set across ${allScreens()}`),
     !spanning && !item.animated &&
       picker("Fit", settings.fit_mode ?? "", [

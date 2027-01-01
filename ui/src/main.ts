@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { focusPicture, renderLibrary, startLibrary, syncTiles } from "./library";
 import {
-  $, allScreens, app, change, clearOverride, command, connect, DEFAULT_CONFIG, el, fileName, hasSlideshowPictures, icon, isBundled,
+  $, allScreens, app, change, clearOverride, command, connect, DEFAULT_CONFIG, el, fileName, hasSlideshowPictures, icon,
   isSpanning, itemAt, keepSaved, key,
   leftOut, merge, monitors, NAME, overrideFor, picker, save, saved, say, setLibrary, setOverride, slideshowOn, toggle,
   usesFrame, type Item, type Monitor, type Override, type Snapshot, type Status,
@@ -107,7 +107,7 @@ function barText(): [string, string, boolean?] {
     return [fileName(item.path), note];
   }
   if (app.status?.last_problem) return [app.status.last_problem, nextChange(), true];
-  if (!(app.config.library_folders ?? []).length) return ["Welcome", "Choose a folder of your own pictures, or try one below."];
+  if (!(app.config.library_folders ?? []).length) return ["Welcome", "Choose a folder of pictures and moving wallpapers."];
   if (!app.library.length) return [app.status?.scanning ? "Looking for pictures…" : "No pictures yet", "Choose a folder with pictures in it."];
   return [monitors().length > 1 ? "Choose a picture to see it on your screens" : "Choose a picture to see it on your screen", nextChange()];
 }
@@ -253,7 +253,7 @@ function openMenu(item: Item, x: number, y: number) {
     ...(list.length > 1 && !item.animated ? [entry(`Set across ${allScreens()} screens`, () => void put(item, null), stuck)] : []),
     el("hr"),
     entry(out ? "Put back in the slideshow" : "Leave out of the slideshow", () => own(item, { excluded: !out }), !!app.error),
-    ...(isBundled(item) ? [] : [entry("Move to the Recycle Bin", () => void remove(item), !!app.error)]),
+    entry("Move to the Recycle Bin", () => void remove(item), !!app.error),
   );
   menu.hidden = false;
   const box = menu.getBoundingClientRect();

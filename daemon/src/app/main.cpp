@@ -177,22 +177,6 @@ struct Session {
     std::stop_token stop;                    // ends a scan when the program is closing
     std::function<void(bool)> on_scan;       // called before and after the folders are read
 
-    // The pictures that come with the app, next to the program. They are always in the library.
-    static fs::path bundled_folder() { return exe_folder() / "wallpapers"; }
-    // On a new installation they wait to be chosen, so the slideshow starts with the person's own pictures.
-    void leave_bundled_out() const {
-        std::error_code ec;
-        if (fs::exists(data / "overrides.json", ec) || fs::exists(data / "config.json", ec)) return;
-        core::OverrideMap overrides;
-        for (fs::directory_iterator it(bundled_folder(), ec), end; !ec && it != end; it.increment(ec)) {
-            core::ItemOverride item;
-            item.excluded = true;
-            overrides[it->path().wstring()] = item;
-        }
-        if (overrides.empty()) return;
-        fs::create_directories(data, ec);
-        if (const auto error = core::save_overrides(data / "overrides.json", overrides)) wlog::warn(*error);
-    }
     bool has_slideshow_pictures() const {
         return std::any_of(by_path.begin(), by_path.end(), [](const auto& entry) { return !entry.second.excluded; });
     }
@@ -224,10 +208,7 @@ struct Session {
             };
             auto scan = [&] {
                 const Announce announce(on_scan);
-                auto folders = loaded.config.library_folders;
-                std::error_code ec;
-                if (fs::is_directory(bundled_folder(), ec)) folders.push_back(bundled_folder());
-                return core::scan_library(folders, data / "cache" / "library.json", stop);
+                return core::scan_library(loaded.config.library_folders, data / "cache" / "library.json", stop);
             }();
             if (scan.stopped) throw std::runtime_error("closing while looking for pictures");
             cloud_only = scan.cloud_only;
@@ -282,7 +263,6 @@ struct Session {
         return any;
     }
     void start(bool generate_thumbnails = true, bool recover = false) {
-        leave_bundled_out();
         refresh(true, generate_thumbnails);
         if (recover) {
             // The slideshow order can always be made again, so a damaged one must not stop the program.

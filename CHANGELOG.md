@@ -5,6 +5,9 @@
 ### New
 - One moving wallpaper can go across all your screens, with **Set across both**. Very wide ones do so by themselves.
 
+### Changed
+- No wallpapers come with the app any more. Updating removes the aquarium that came with 1.0.0 and 1.0.1.
+
 ## 1.0.1
 
 ### Better

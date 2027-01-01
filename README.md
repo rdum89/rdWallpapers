@@ -25,12 +25,6 @@ Get `rdWallpapers-1.0.1-win-x64.zip` from the [Releases](https://github.com/rdum
 - **Light on your PC:** Moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
 - **Private:** No account, no ads and no tracking. Your pictures stay on your PC.
 
-## Aquarium included
-
-An original moving aquarium comes with the app, in the spirit of the screensavers on 1990s magazine CD-ROMs.
-
-![The moving aquarium wallpaper](assets/aquarium.webp)
-
 ## Usage
 
 1. Click **Choose folder** and choose a folder of pictures.

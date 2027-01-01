@@ -3,8 +3,8 @@
 1 ICON "../../../ui/src-tauri/icons/icon.ico"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION     1,0,0,0
- PRODUCTVERSION  1,0,0,0
+ FILEVERSION     1,0,1,0
+ PRODUCTVERSION  1,0,1,0
  FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
  FILEFLAGS       0x0L
  FILEOS          VOS_NT_WINDOWS32
@@ -17,12 +17,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "rdWallpapers\0"
             VALUE "FileDescription",  "rdWallpapers\0"
-            VALUE "FileVersion",      "1.0.0.0\0"
+            VALUE "FileVersion",      "1.0.1.0\0"
             VALUE "InternalName",     "rdwallpapers\0"
             VALUE "LegalCopyright",   "Copyright (C) 2026 rdWallpapers\0"
             VALUE "OriginalFilename", "rdwallpapers.exe\0"
             VALUE "ProductName",      "rdWallpapers\0"
-            VALUE "ProductVersion",   "1.0.0\0"
+            VALUE "ProductVersion",   "1.0.1\0"
         END
     END
     BLOCK "VarFileInfo"

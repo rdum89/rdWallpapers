@@ -103,7 +103,7 @@ function barText(): [string, string, boolean?] {
   if (item) {
     const note = movable()
       ? "Drag it on a screen to move it. Double-click to centre it."
-      : item.animated ? "Moving wallpaper" : `${item.width} × ${item.height}`;
+      : item.animated ? `Moving, ${item.width} × ${item.height}` : `${item.width} × ${item.height}`;
     return [fileName(item.path), note];
   }
   if (app.status?.last_problem) return [app.status.last_problem, nextChange(), true];

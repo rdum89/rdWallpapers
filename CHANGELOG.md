@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 1.1.0
 
 ### New
 - One moving wallpaper can go across all your screens, with **Set across both**. Very wide ones do so by themselves.

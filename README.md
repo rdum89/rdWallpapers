@@ -9,10 +9,10 @@ Lightweight Windows wallpaper app that gives every screen a picture or moving wa
 
 ## Download
 
-Get `rdWallpapers-1.0.1-win-x64.zip` from the [Releases](https://github.com/rdum89/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
+Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum89/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
 
 1. Right-click the zip and choose **Extract All**.
-2. Open the extracted folder and double-click `rdWallpapers-Setup-1.0.1.exe`.
+2. Open the extracted folder and double-click `rdWallpapers-Setup-1.1.0.exe`.
 3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because the app isn't signed.
 
 ## Features

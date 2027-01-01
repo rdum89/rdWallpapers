@@ -1,16 +1,19 @@
 //! The settings window itself: only one at a time, and where it was last.
 
 use std::iter::once;
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::thread::sleep;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, IsIconic, IsWindowVisible, MessageBoxW, SetForegroundWindow, ShowWindow, IDYES, MB_ICONINFORMATION,
-    MB_YESNO, SW_RESTORE, SW_SHOWNORMAL,
+    DestroyIcon, FindWindowW, IsIconic, IsWindowVisible, LoadImageW, MessageBoxW, SendMessageW, SetForegroundWindow,
+    ShowWindow, ICON_SMALL, IDYES, IMAGE_ICON, LR_DEFAULTCOLOR, MB_ICONINFORMATION, MB_YESNO, SW_RESTORE,
+    SW_SHOWNORMAL, WM_SETICON,
 };
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 
@@ -78,6 +81,27 @@ pub fn offer_webview2() {
                 std::ptr::null(),
                 SW_SHOWNORMAL,
             );
+        }
+    }
+}
+
+/// Gives the title bar the icon drawn for this screen's scale. Tauri always uses the 16-pixel one, which
+/// Windows then stretches and blurs.
+pub fn sharpen_icon(window: &WebviewWindow, scale: f64) {
+    static LAST: AtomicIsize = AtomicIsize::new(0);
+    const ICON_RESOURCE: usize = 32512; // where tauri-build puts icons\icon.ico in the program
+    let Ok(hwnd) = window.hwnd() else { return };
+    let size = (16.0 * scale).round() as i32;
+    unsafe {
+        let program = GetModuleHandleW(std::ptr::null());
+        let icon = LoadImageW(program, ICON_RESOURCE as *const u16, IMAGE_ICON, size, size, LR_DEFAULTCOLOR);
+        if icon.is_null() {
+            return;
+        }
+        SendMessageW(hwnd.0 as _, WM_SETICON, ICON_SMALL as usize, icon as isize);
+        let before = LAST.swap(icon as isize, Ordering::Relaxed);
+        if before != 0 {
+            DestroyIcon(before as _);
         }
     }
 }

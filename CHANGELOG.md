@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
 ### Better
 - The app icon and the icons in its window are redrawn as pixel art, so they stay sharp at small sizes.

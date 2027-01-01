@@ -4,7 +4,7 @@
 ; - "Start with Windows" adds the HKCU Run value; the settings window keeps it in step.
 ; - Uninstall closes rdWallpapers, puts back the recorded wallpaper, and asks whether to keep data\.
 
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 
 [Setup]
 AppId={{3D9A51C4-8E27-4B0F-A6C3-5F7E19B2D860}

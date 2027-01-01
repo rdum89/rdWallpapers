@@ -1,0 +1,23 @@
+settings.local.json
+.claude/worktrees/
+.vs/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Build output
+build/
+build-*/
+out/
+node_modules/
+dist/
+target/
+vcpkg_installed/
+__pycache__/
+installer/Output/
+
+# Secrets
+*.der
+*.pem
+*.key
+.env*

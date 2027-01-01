@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>rdWallpapers</title>
+</head>
+<body>
+  <main class="page" id="home">
+    <section class="screens" id="screens" aria-label="Your screens"></section>
+    <section class="bar" id="bar" aria-label="Chosen picture">
+      <div class="about">
+        <strong id="bar-title"></strong>
+        <span id="bar-note"></span>
+      </div>
+      <div class="controls" id="controls"></div>
+    </section>
+    <div class="head">
+      <h1>Your wallpapers</h1>
+      <span class="count" id="count"></span>
+      <button class="btn" id="folder"></button>
+      <span class="grow"></span>
+      <span id="every"></span>
+      <button class="btn" id="next"></button>
+      <label class="search" id="search-box"><input id="search" type="search" placeholder="Search" aria-label="Search your wallpapers" /></label>
+      <button class="btn square" id="open-settings" title="Settings" aria-label="Settings"></button>
+    </div>
+    <div class="scroller" id="scroller">
+      <p class="empty" id="empty" hidden></p>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </main>
+  <main class="page settings" id="settings" hidden>
+    <header>
+      <button class="btn bare square" id="close-settings" title="Back" aria-label="Back"></button>
+      <h1>Settings</h1>
+    </header>
+    <div class="cards" id="cards"></div>
+  </main>
+  <div class="menu" id="menu" role="menu" aria-label="Picture" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="unseen" id="announce" role="status"></div>
+  <dialog class="ask" id="ask" aria-labelledby="ask-title"></dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

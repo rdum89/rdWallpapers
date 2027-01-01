@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The settings window: its own commands, window events, showing and closing.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-destroy",
+    "core:window:allow-show",
+    "core:window:allow-set-focus"
+  ]
+}

@@ -6,7 +6,7 @@
 - One moving wallpaper can go across all your screens, with **Set across both**. Very wide ones do so by themselves.
 
 ### Changed
-- The app comes with examples of The Great Wave instead of the aquarium: 1080p, 1440p, 4K, one for two screens and a moving one. Updating removes the aquarium.
+- The app comes with new examples instead of the aquarium: The Great Wave in 1080p, 1440p, 4K and for two screens, and Growing Pipes, a moving one. Updating removes the aquarium.
 
 ## 1.0.1
 

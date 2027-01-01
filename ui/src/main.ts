@@ -250,10 +250,10 @@ function openMenu(item: Item, x: number, y: number) {
   menu.replaceChildren(
     ...list.map((monitor, index) =>
       entry(list.length > 1 ? `Set on screen ${index + 1}` : "Set as wallpaper", () => void put(item, monitor), stuck)),
-    ...(list.length > 1 && !item.animated ? [entry(`Set across ${allScreens()} screens`, () => void put(item, null), stuck)] : []),
+    ...(list.length > 1 ? [entry(`Set across ${allScreens()} screens`, () => void put(item, null), stuck)] : []),
     el("hr"),
     entry(out ? "Put back in the slideshow" : "Leave out of the slideshow", () => own(item, { excluded: !out }), !!app.error),
-    ...(isBundled(item) ? [] : [entry("Move to the Recycle Bin", () => void remove(item), !!app.error)]),
+    entry("Move to the Recycle Bin", () => void remove(item), !!app.error),
   );
   menu.hidden = false;
   const box = menu.getBoundingClientRect();
@@ -279,7 +279,11 @@ function ask(question: string, note: string, yes: string): Promise<boolean> {
 }
 async function remove(item: Item) {
   const name = fileName(item.path);
-  if (!(await ask(`Move ${name} to the Recycle Bin?`, "The file leaves your pictures folder. You can restore it from the Recycle Bin.", "Move it"))) return;
+  const bundled = isBundled(item);
+  const note = bundled
+    ? "You can restore it from the Recycle Bin. It also comes back when you install or update the app."
+    : "The file leaves your pictures folder. You can restore it from the Recycle Bin.";
+  if (!(await ask(`Move ${name} to the Recycle Bin?`, note, "Move it"))) return;
   try {
     await invoke<boolean>("delete_wallpaper", { path: item.path });
   } catch (error) {
@@ -287,6 +291,8 @@ async function remove(item: Item) {
   }
   setLibrary(app.library.filter((other) => other.path !== item.path), Object.fromEntries(app.thumbs));
   clearOverride(item.path);
+  // An example that comes back with an update still stays out of the slideshow.
+  if (bundled) setOverride(item.path, { excluded: true });
   void save();
   renderLibrary();
   renderAll();

@@ -1,0 +1,63 @@
+name: Draft release
+on:
+  push:
+    branches: [pixel-icons-setup]
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install libraries
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix ui
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build
+        run: .\installer\build.ps1
+      - name: Update from 1.0.0 and check
+        run: |
+          gh release download v1.0.0 -D old
+          Expand-Archive old\*.zip old\x
+          $quiet = '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          $app = "$env:LOCALAPPDATA\Programs\rdWallpapers"
+          $p = Start-Process 'old\x\rdWallpapers-Setup-1.0.0.exe' -ArgumentList $quiet -Wait -PassThru
+          if ($p.ExitCode) { throw 'old setup failed' }
+          Set-Content "$app\data\keep.txt" 'mine'
+          $p = Start-Process 'installer\Output\rdWallpapers-Setup-1.0.1.exe' -ArgumentList $quiet -Wait -PassThru
+          if ($p.ExitCode) { throw 'new setup failed' }
+          if (!(Test-Path "$app\data\keep.txt")) { throw 'data was lost' }
+          foreach ($n in 'rdwallpapers.exe','rdwallpapers-ui.exe') { $v = (Get-Item "$app\$n").VersionInfo.ProductVersion; "$n $v"; if ($v -notlike '1.0.1*') { throw "wrong version $v" } }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindowW(string c,string t);[DllImport("user32.dll")]public static extern IntPtr SendMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);}'
+          $env:RDWALLPAPERS_NO_REGISTRY = '1'
+          $ui = Start-Process "$app\rdwallpapers-ui.exe" -PassThru
+          Start-Sleep 15
+          if ($ui.HasExited) { throw 'the window closed' }
+          $h = [W]::FindWindowW('rdWallpapers.Settings.Window', [NullString]::Value)
+          $icon = [W]::SendMessageW($h, 0x7F, [IntPtr]0, [IntPtr]0)
+          "window $h icon $icon"
+          if ($icon -eq 0) { throw 'no title bar icon' }
+          $b = [System.Drawing.Icon]::FromHandle($icon).ToBitmap()
+          "title bar icon $($b.Width)x$($b.Height)"
+          for ($y = 0; $y -lt $b.Height; $y++) { -join (0..($b.Width - 1) | ForEach-Object { $b.GetPixel($_, $y).ToArgb().ToString('x8') + ' ' }) }
+          Stop-Process $ui -Force
+          Stop-Process -Name rdwallpapers -Force -ErrorAction SilentlyContinue
+      - name: Make the draft
+        run: |
+          New-Item -ItemType Directory zip | Out-Null
+          Copy-Item installer\Output\rdWallpapers-Setup-1.0.1.exe zip
+          (Get-Content 'old\x\START HERE.txt' -Raw).Replace('1.0.0', '1.0.1') | Set-Content 'zip\START HERE.txt' -NoNewline
+          Compress-Archive zip\* rdWallpapers-1.0.1-win-x64.zip
+          Get-Content 'zip\START HERE.txt' -TotalCount 12
+          gh release create v1.0.1 rdWallpapers-1.0.1-win-x64.zip --draft --target main --title 'rdWallpapers 1.0.1' --notes-file notes.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

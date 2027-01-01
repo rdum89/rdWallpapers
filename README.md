@@ -25,6 +25,10 @@ Get `rdWallpapers-1.0.1-win-x64.zip` from the [Releases](https://github.com/rdum
 - **Light on your PC:** Moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
 - **Private:** No account, no ads and no tracking. Your pictures stay on your PC.
 
+## Examples included
+
+Five versions of Hokusai's *The Great Wave* come with the app, so you can try it before you add your own pictures: 1080p, 1440p, 4K, a moving one, and one for two screens with his *Red Fuji* beside it. Both prints come from The Metropolitan Museum of Art ([The Great Wave](https://www.metmuseum.org/art/collection/search/45434), [Red Fuji](https://www.metmuseum.org/art/collection/search/57007)), which marks them as public domain.
+
 ## Usage
 
 1. Click **Choose folder** and choose a folder of pictures.

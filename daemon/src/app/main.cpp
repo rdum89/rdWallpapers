@@ -177,6 +177,25 @@ struct Session {
     std::stop_token stop;                    // ends a scan when the program is closing
     std::function<void(bool)> on_scan;       // called before and after the folders are read
 
+    // The examples that come with the app, next to the program. They are always in the library.
+    static fs::path bundled_folder() { return exe_folder() / "wallpapers"; }
+    // The examples wait to be chosen, so the slideshow keeps to the person's own pictures. This is done once,
+    // also after an update that brings them, so that someone can put them in the slideshow.
+    void leave_bundled_out() const {
+        std::error_code ec;
+        const auto done = data / "examples-added";
+        if (fs::exists(done, ec) || !fs::is_directory(bundled_folder(), ec)) return;
+        auto loaded = core::load_overrides(data / "overrides.json");
+        if (loaded.error) return;  // reported, and set aside, elsewhere
+        for (fs::directory_iterator it(bundled_folder(), ec), end; !ec && it != end; it.increment(ec))
+            loaded.overrides[core::override_key(it->path())].excluded = true;
+        fs::create_directories(data, ec);
+        if (const auto error = core::save_overrides(data / "overrides.json", loaded.overrides)) {
+            wlog::warn(*error);
+            return;
+        }
+        std::ofstream(done).put('1');
+    }
     bool has_slideshow_pictures() const {
         return std::any_of(by_path.begin(), by_path.end(), [](const auto& entry) { return !entry.second.excluded; });
     }
@@ -208,7 +227,10 @@ struct Session {
             };
             auto scan = [&] {
                 const Announce announce(on_scan);
-                return core::scan_library(loaded.config.library_folders, data / "cache" / "library.json", stop);
+                auto folders = loaded.config.library_folders;
+                std::error_code ec;
+                if (fs::is_directory(bundled_folder(), ec)) folders.push_back(bundled_folder());
+                return core::scan_library(folders, data / "cache" / "library.json", stop);
             }();
             if (scan.stopped) throw std::runtime_error("closing while looking for pictures");
             cloud_only = scan.cloud_only;
@@ -263,6 +285,7 @@ struct Session {
         return any;
     }
     void start(bool generate_thumbnails = true, bool recover = false) {
+        leave_bundled_out();
         refresh(true, generate_thumbnails);
         if (recover) {
             // The slideshow order can always be made again, so a damaged one must not stop the program.

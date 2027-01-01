@@ -45,12 +45,12 @@ Name: "desktopicon"; Description: "Create a desktop shortcut for rdWallpapers"; 
 [Files]
 Source: "..\build\release\Release\rdwallpapers.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\ui\src-tauri\target\release\rdwallpapers-ui.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "wallpapers\*"; DestDir: "{app}\wallpapers"; Flags: ignoreversion
 Source: "THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 ; 1.0.0 and 1.0.1 came with this wallpaper. Nothing else in the folder is touched.
 Type: files; Name: "{app}\wallpapers\Aquarium.mp4"
-Type: dirifempty; Name: "{app}\wallpapers"
 
 [Dirs]
 Name: "{app}\data"

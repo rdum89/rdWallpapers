@@ -170,6 +170,10 @@ export function clearOverride(path: string) {
 export const slideshowOn = () => app.running && app.status?.state === "playing";
 export const hasSlideshowPictures = () => app.library.some((item) => !overrideFor(item.path).excluded);
 
+/** The examples that come with the app are not in one of the person's own folders. */
+export const isBundled = (item: Item) =>
+  !(app.config.library_folders ?? []).some((folder: string) => key(item.path).startsWith(`${key(folder).replace(/[\\/]+$/, "")}\\`));
+
 /** Left to right, as they are shown. */
 export function monitors(): Monitor[] {
   return [...(app.status?.monitors ?? [])].sort((a, b) => a.x - b.x || a.y - b.y);

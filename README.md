@@ -5,6 +5,8 @@
 
 Lightweight Windows wallpaper app that gives every screen a picture or moving wallpaper that suits it, and stays out of the way.
 
+![Setting one wide picture across two screens, then a moving wallpaper](assets/demo.gif)
+
 ![The rdWallpapers window, with one wide picture shown across two screens](assets/screenshot.png)
 
 ## Download

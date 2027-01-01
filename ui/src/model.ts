@@ -289,23 +289,88 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   node.append(...children.filter((child): child is Node | string => !!child));
   return node;
 }
-/** Line icons drawn on a 20 × 20 grid. */
+/** Pixel icons on a 10 × 10 grid, to match the app's own icon. They take the colour of the text beside them. */
 const ICONS = {
-  folder: "M2.5 5.5h5l1.5 2h8.5v8h-15z",
-  next: "M5 4.5v11l8-5.5zM15.5 4.500v11",
-  search: "M13.2 13.200 17 17M8.500 14a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11z",
-  settings:
-    "M10 12.600a2.600 2.600 0 1 0 0-5.200 2.600 2.600 0 0 0 0 5.200zM10 2.500v2M10 15.500v2M2.500 10h2M15.500 10h2M4.700 4.700l1.400 1.400M13.900 13.900l1.400 1.400M4.700 15.300l1.400-1.400M13.900 6.100l1.400-1.400",
-  close: "M5 5l10 10M15 5L5 15",
-  back: "M9 4.500 3.500 10 9 15.500M3.500 10h13",
+  folder: [
+    "..........",
+    ".####.....",
+    "#....####.",
+    "#........#",
+    "##########",
+    "#........#",
+    "#........#",
+    "#........#",
+    "##########",
+    "..........",
+  ],
+  next: [
+    "..........",
+    "##.....##.",
+    "####...##.",
+    "######.##.",
+    "######.##.",
+    "######.##.",
+    "######.##.",
+    "####...##.",
+    "##.....##.",
+    "..........",
+  ],
+  search: [
+    "..####....",
+    ".#....#...",
+    "#......#..",
+    "#......#..",
+    "#......#..",
+    "#......#..",
+    ".#....#...",
+    "..####.##.",
+    ".......###",
+    "........##",
+  ],
+  settings: [
+    "....##....",
+    ".##.##.##.",
+    ".########.",
+    "..##..##..",
+    "###....###",
+    "###....###",
+    "..##..##..",
+    ".########.",
+    ".##.##.##.",
+    "....##....",
+  ],
+  close: [
+    "..........",
+    ".##....##.",
+    ".###..###.",
+    "..######..",
+    "...####...",
+    "...####...",
+    "..######..",
+    ".###..###.",
+    ".##....##.",
+    "..........",
+  ],
+  back: [
+    "..........",
+    "....#.....",
+    "...##.....",
+    "..##......",
+    ".#########",
+    ".#########",
+    "..##......",
+    "...##.....",
+    "....#.....",
+    "..........",
+  ],
 };
 export function icon(name: keyof typeof ICONS): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("viewBox", "0 0 10 10");
   svg.setAttribute("class", "ic");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", ICONS[name]);
+  path.setAttribute("d", ICONS[name].flatMap((row, y) => [...row.matchAll(/#+/g)].map((run) => `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}z`)).join(""));
   svg.append(path);
   return svg;
 }

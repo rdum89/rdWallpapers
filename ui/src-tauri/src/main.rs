@@ -640,11 +640,13 @@ fn main() {
             if let Some(place) = place {
                 place.restore(&main);
             }
-            let closing = main.clone();
-            main.on_window_event(move |event| {
-                if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                    window::Place::remember(&closing);
-                }
+            window::sharpen_icon(&main, main.scale_factor().unwrap_or(1.0));
+            let this = main.clone();
+            main.on_window_event(move |event| match event {
+                tauri::WindowEvent::CloseRequested { .. } => window::Place::remember(&this),
+                // Moved to a screen with another scale.
+                tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => window::sharpen_icon(&this, *scale_factor),
+                _ => {}
             });
             Ok(())
         })

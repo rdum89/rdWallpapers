@@ -8,6 +8,9 @@
 ### Changed
 - The app comes with new examples instead of the aquarium: The Great Wave in 1080p, 1440p, 4K and for two screens, and Growing Pipes, a moving one. Updating removes the aquarium.
 
+### Better
+- Moving wallpapers start again without a pause.
+
 ## 1.0.1
 
 ### Better

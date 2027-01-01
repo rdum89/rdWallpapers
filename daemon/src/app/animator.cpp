@@ -358,6 +358,48 @@ bool open_video_reader(const std::filesystem::path& path, IMFDXGIDeviceManager* 
     return try_open(false);
 }
 
+// The start of a video, decoded ahead so that the next round follows the last frame without a wait.
+struct VideoStart {
+    VideoReader video;
+    ComPtr<IMFSample> sample;  // empty when the video could not be opened or read
+    LONGLONG time = 0;
+};
+
+// How long before its end a video is opened again.
+constexpr LONGLONG kPrepareAhead = 15'000'000;  // 1.5 seconds, in units of 100 ns
+
+VideoStart open_video_start(const std::filesystem::path& path, IMFDXGIDeviceManager* dxgi_mgr) {
+    const core::wic::ComScope com(COINIT_MULTITHREADED);
+    VideoStart start;
+    if (!open_video_reader(path, dxgi_mgr, start.video)) return {};
+    while (!start.sample) {
+        DWORD flags = 0;
+        if (FAILED(start.video.reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, nullptr, &flags, &start.time,
+                                                  &start.sample)) ||
+            (flags & MF_SOURCE_READERF_ENDOFSTREAM)) return {};
+        if ((flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) &&
+            !read_video_metrics(start.video.reader.Get(), start.video)) return {};
+    }
+    return start;
+}
+
+LONGLONG video_length(IMFSourceReader* reader) {
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    LONGLONG length = 0;
+    if (SUCCEEDED(reader->GetPresentationAttribute(static_cast<DWORD>(MF_SOURCE_READER_MEDIASOURCE), MF_PD_DURATION,
+                                                   &value)) &&
+        value.vt == VT_UI8) length = static_cast<LONGLONG>(value.uhVal.QuadPart);
+    PropVariantClear(&value);
+    return length;
+}
+
+bool same_format(const VideoReader& a, const VideoReader& b) {
+    return a.coded_width == b.coded_width && a.coded_height == b.coded_height && a.crop_x == b.crop_x &&
+           a.crop_y == b.crop_y && a.crop_w == b.crop_w && a.crop_h == b.crop_h && a.rotation == b.rotation &&
+           a.stride == b.stride;
+}
+
 bool upload_sample_to_backbuffer(IMFSample* sample, const VideoReader& vr, ID3D11DeviceContext* context,
                                  ID3D11Texture2D* back_buffer, std::vector<BYTE>& scratch) {
     ComPtr<IMFMediaBuffer> buf;
@@ -661,8 +703,14 @@ struct Animator::Player {
             auto base_wall = Clock::now();
             LONGLONG base_ts = -1;
             LONGLONG last_ts = 0;
+            LONGLONG last_duration = 0;
             bool need_reopen = false;
             bool presented = false;
+            bool joining = false;     // the next frame starts another round
+            bool join_logged = false;
+            const LONGLONG length = video_length(vr.reader.Get());
+            std::future<VideoStart> next;  // the next round, opened shortly before this one ends
+            std::future<void> closing;     // closing a decoder takes time, so it does not hold up a frame
 
             while (!need_reopen) {
                 {
@@ -702,26 +750,62 @@ struct Animator::Player {
                         wlog::warn("Animator: no playable video frames in " + utf8_name(media));
                         return RunOutcome::stopped;
                     }
-                    PROPVARIANT pos;
-                    PropVariantInit(&pos);
-                    pos.vt = VT_I8;
-                    pos.hVal.QuadPart = 0;
-                    if (FAILED(vr.reader->SetCurrentPosition(GUID_NULL, pos))) {
-                        PropVariantClear(&pos);
-                        need_reopen = true;
-                        break;
-                    }
-                    PropVariantClear(&pos);
+                    // The next round starts when the last frame has had its time.
+                    base_wall += std::chrono::microseconds((last_ts - base_ts + last_duration) / 10);
                     base_ts = -1;
-                    continue;
+                    joining = true;
+                    VideoStart start;
+                    if (next.valid()) start = next.get();
+                    if (!start.sample) {
+                        PROPVARIANT pos;
+                        PropVariantInit(&pos);
+                        pos.vt = VT_I8;
+                        pos.hVal.QuadPart = 0;
+                        const HRESULT seek_hr = vr.reader->SetCurrentPosition(GUID_NULL, pos);
+                        PropVariantClear(&pos);
+                        if (FAILED(seek_hr)) {
+                            need_reopen = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    closing = std::async(std::launch::async, [old = std::move(vr.reader)]() mutable { old.Reset(); });
+                    const bool same = same_format(vr, start.video);
+                    vr = std::move(start.video);
+                    sample = std::move(start.sample);
+                    ts = start.time;
+                    if (!same) {
+                        const HRESULT resize_hr = lay_out();
+                        if (FAILED(resize_hr)) {
+                            wlog::warn("Animator: cannot resize the surface for " + utf8_name(media));
+                            return is_device_lost(resize_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
+                        }
+                    }
                 }
                 if (!sample) continue;
+                LONGLONG duration = 0;
+                if (SUCCEEDED(sample->GetSampleDuration(&duration)) && duration > 0) last_duration = duration;
+                else if (base_ts >= 0 && ts > last_ts) last_duration = ts - last_ts;
                 last_ts = ts;
+                if (!next.valid() && length > 0 && ts >= length - kPrepareAhead) {
+                    next = std::async(std::launch::async, [path = media, mgr = ComPtr<IMFDXGIDeviceManager>(dxgi_mgr)] {
+                        return open_video_start(path, mgr.Get());
+                    });
+                }
 
                 if (base_ts < 0) {
                     base_ts = ts;
-                    base_wall = Clock::now();
-                } else if (ts > base_ts) {
+                    if (!joining) base_wall = Clock::now();
+                }
+                if (joining && !join_logged) {
+                    // Above zero, the next round was ready too late.
+                    const auto late = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - base_wall);
+                    wlog::info("Animator: " + utf8_name(media) + " starts again, " +
+                               std::to_string(std::max<long long>(0, late.count())) + " ms late");
+                    join_logged = true;
+                }
+                joining = false;
+                if (presented) {
                     const auto offset = std::chrono::microseconds((ts - base_ts) / 10);
                     if (Clock::now() - (base_wall + offset) > std::chrono::milliseconds(500)) {
                         // This PC cannot keep up, or was busy: carry on from here instead of rushing to catch up.

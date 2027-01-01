@@ -27,10 +27,10 @@ Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum
 
 ## Examples included
 
-Five examples come with the app, so you can try it before you add your own pictures:
+Six examples come with the app, so you can try it before you add your own pictures:
 
 - Hokusai's *The Great Wave* in 1080p, 1440p and 4K, and one for two screens with his *Red Fuji* beside it.
-- *Growing Pipes*, a moving wallpaper in the style of a 1990s screensaver. It was made for this app and fits one screen or two.
+- *Growing Pipes*, a moving wallpaper in the style of a 1990s screensaver. It was made for this app and fits one screen or two. `Growing Pipes.mp4` plays on any PC. `Growing Pipes 4K screens.webm` is sharp on two 4K screens, and needs a newer graphics card to play smoothly.
 
 Both prints come from The Metropolitan Museum of Art ([The Great Wave](https://www.metmuseum.org/art/collection/search/45434), [Red Fuji](https://www.metmuseum.org/art/collection/search/57007)), which marks them as public domain.
 

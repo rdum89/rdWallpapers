@@ -164,15 +164,8 @@ std::string utf8_name(const std::filesystem::path& path) {
 
 // The centred part of the media that has the screen's shape. The back buffer is made this size and
 // DXGI stretches it to the window, so the picture fills the screen without distortion.
-struct CoverCrop {
-    UINT x = 0;
-    UINT y = 0;
-    UINT width = 0;
-    UINT height = 0;
-};
-
-CoverCrop cover_crop(UINT media_w, UINT media_h, UINT screen_w, UINT screen_h) {
-    CoverCrop crop{0, 0, media_w, media_h};
+core::Crop cover_crop(UINT media_w, UINT media_h, UINT screen_w, UINT screen_h) {
+    core::Crop crop{0, 0, media_w, media_h};
     if (!screen_w || !screen_h) return crop;
     const auto wide_side = static_cast<unsigned long long>(media_w) * screen_h;
     const auto tall_side = static_cast<unsigned long long>(media_h) * screen_w;
@@ -287,17 +280,19 @@ bool read_video_metrics(IMFSourceReader* reader, VideoReader& out) {
     return true;
 }
 
-// Narrows the visible part of the video to the screen's shape. The crop is in unrotated coordinates.
-void crop_to_screen(VideoReader& vr, UINT screen_w, UINT screen_h) {
-    const bool sideways = vr.rotation == 90 || vr.rotation == 270;
-    if (sideways) std::swap(screen_w, screen_h);
-    const CoverCrop crop = cover_crop(vr.crop_w, vr.crop_h, screen_w, screen_h);
+// Narrows the video to `part`, which is in the picture's upright coordinates. The crop is in unrotated ones.
+void crop_to_part(VideoReader& vr, const core::Crop& part) {
+    core::Crop crop = part;
+    if (vr.rotation == 90) crop = {vr.crop_w - part.y - part.height, part.x, part.height, part.width};
+    else if (vr.rotation == 180)
+        crop = {vr.crop_w - part.x - part.width, vr.crop_h - part.y - part.height, part.width, part.height};
+    else if (vr.rotation == 270) crop = {part.y, vr.crop_h - part.x - part.width, part.height, part.width};
     vr.crop_x += crop.x;
     vr.crop_y += crop.y;
     vr.crop_w = crop.width;
     vr.crop_h = crop.height;
-    vr.width = sideways ? crop.height : crop.width;
-    vr.height = sideways ? crop.width : crop.height;
+    vr.width = part.width;
+    vr.height = part.height;
 }
 
 // Some files store extra rows or columns around the picture. The video processor turns those into black
@@ -361,6 +356,48 @@ bool open_video_reader(const std::filesystem::path& path, IMFDXGIDeviceManager* 
 
     if (dxgi_mgr && try_open(true)) return true;
     return try_open(false);
+}
+
+// The start of a video, decoded ahead so that the next round follows the last frame without a wait.
+struct VideoStart {
+    VideoReader video;
+    ComPtr<IMFSample> sample;  // empty when the video could not be opened or read
+    LONGLONG time = 0;
+};
+
+// How long before its end a video is opened again.
+constexpr LONGLONG kPrepareAhead = 15'000'000;  // 1.5 seconds, in units of 100 ns
+
+VideoStart open_video_start(const std::filesystem::path& path, IMFDXGIDeviceManager* dxgi_mgr) {
+    const core::wic::ComScope com(COINIT_MULTITHREADED);
+    VideoStart start;
+    if (!open_video_reader(path, dxgi_mgr, start.video)) return {};
+    while (!start.sample) {
+        DWORD flags = 0;
+        if (FAILED(start.video.reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, nullptr, &flags, &start.time,
+                                                  &start.sample)) ||
+            (flags & MF_SOURCE_READERF_ENDOFSTREAM)) return {};
+        if ((flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) &&
+            !read_video_metrics(start.video.reader.Get(), start.video)) return {};
+    }
+    return start;
+}
+
+LONGLONG video_length(IMFSourceReader* reader) {
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    LONGLONG length = 0;
+    if (SUCCEEDED(reader->GetPresentationAttribute(static_cast<DWORD>(MF_SOURCE_READER_MEDIASOURCE), MF_PD_DURATION,
+                                                   &value)) &&
+        value.vt == VT_UI8) length = static_cast<LONGLONG>(value.uhVal.QuadPart);
+    PropVariantClear(&value);
+    return length;
+}
+
+bool same_format(const VideoReader& a, const VideoReader& b) {
+    return a.coded_width == b.coded_width && a.coded_height == b.coded_height && a.crop_x == b.crop_x &&
+           a.crop_y == b.crop_y && a.crop_w == b.crop_w && a.crop_h == b.crop_h && a.rotation == b.rotation &&
+           a.stride == b.stride;
 }
 
 bool upload_sample_to_backbuffer(IMFSample* sample, const VideoReader& vr, ID3D11DeviceContext* context,
@@ -462,9 +499,19 @@ bool upload_sample_to_backbuffer(IMFSample* sample, const VideoReader& vr, ID3D1
 struct Animator::Player {
     enum class RunOutcome { stopped, device_lost };
 
-    core::ScreenRect rect{};
+    struct Surface {
+        std::wstring id;
+        core::ScreenRect rect;
+        HWND hwnd = nullptr;
+        ComPtr<IDXGISwapChain1> chain;
+    };
+
+    std::vector<Assignment> screens;  // as started; not changed afterwards
     std::filesystem::path media;
+    std::vector<Surface> surfaces;  // used by the player's own thread only
+    HWND progman = nullptr;
     std::mutex lock;
+    std::vector<std::wstring> leaving;  // monitors that something else has taken over
     HANDLE wake_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     bool stopping = false;
     bool paused = false;
@@ -496,6 +543,73 @@ struct Animator::Player {
         wake();
     }
 
+    void leave(const std::vector<std::wstring>& ids) {
+        {
+            std::lock_guard guard(lock);
+            leaving.insert(leaving.end(), ids.begin(), ids.end());
+        }
+        wake();
+    }
+
+    // Takes the picture off the monitors it has to leave. The caller then lays it out again.
+    void remove_leaving() {
+        std::vector<std::wstring> ids;
+        {
+            std::lock_guard guard(lock);
+            ids.swap(leaving);
+        }
+        if (ids.empty()) return;
+        for (auto& surface : surfaces) {
+            if (std::find(ids.begin(), ids.end(), surface.id) == ids.end()) continue;
+            surface.chain.Reset();
+            DestroyWindow(surface.hwnd);
+            surface.hwnd = nullptr;
+        }
+        std::erase_if(surfaces, [](const Surface& surface) { return !surface.hwnd; });
+        redraw_desktop();
+    }
+
+    void redraw_desktop() const {
+        if (progman) RedrawWindow(progman, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    }
+
+    // The part of the picture each surface shows: its slice while the picture is on all the monitors it
+    // started on, and otherwise the middle of the whole picture.
+    std::vector<core::Crop> parts_of(UINT width, UINT height) const {
+        if (surfaces.size() > 1 && surfaces.size() == screens.size()) {
+            std::vector<core::ScreenRect> rects;
+            for (const auto& surface : surfaces) rects.push_back(surface.rect);
+            auto parts = core::panoramic_crops({width, height}, rects, screens.front().gap);
+            if (parts.size() == surfaces.size()) return parts;
+        }
+        std::vector<core::Crop> parts;
+        for (const auto& surface : surfaces)
+            parts.push_back(cover_crop(width, height, surface.rect.width, surface.rect.height));
+        return parts;
+    }
+
+    HRESULT size_surfaces(const std::vector<core::Crop>& parts) {
+        for (std::size_t i = 0; i < surfaces.size(); ++i) {
+            const HRESULT hr =
+                surfaces[i].chain->ResizeBuffers(0, parts[i].width, parts[i].height, DXGI_FORMAT_UNKNOWN, 0);
+            if (FAILED(hr)) return hr;
+        }
+        return S_OK;
+    }
+
+    // Shows the frame just drawn on every surface together. Waiting for each screen's refresh in turn would
+    // hold a 60 fps video back, so several surfaces do not wait; the frame times already set the pace.
+    HRESULT present() {
+        const UINT interval = surfaces.size() > 1 ? 0 : 1;
+        bool visible = false;
+        for (auto& surface : surfaces) {
+            const HRESULT hr = surface.chain->Present(interval, 0);
+            if (FAILED(hr)) return hr;
+            if (hr != DXGI_STATUS_OCCLUDED) visible = true;
+        }
+        return visible ? S_OK : DXGI_STATUS_OCCLUDED;
+    }
+
     void set_paused(bool value) {
         {
             std::lock_guard guard(lock);
@@ -507,7 +621,7 @@ struct Animator::Player {
 
     bool wait_if_paused() {
         std::unique_lock guard(lock);
-        while (paused && !stopping) {
+        while (paused && !stopping && leaving.empty()) {
             guard.unlock();
             pump_messages();
             if (wake_event) {
@@ -523,7 +637,7 @@ struct Animator::Player {
 
     bool sleep_until_or_interrupt(Clock::time_point target) {
         std::unique_lock guard(lock);
-        while (!stopping && !paused) {
+        while (!stopping && !paused && leaving.empty()) {
             const auto now = Clock::now();
             if (now >= target) return true;
             const auto left_ms = std::chrono::duration_cast<std::chrono::milliseconds>(target - now).count();
@@ -545,22 +659,31 @@ struct Animator::Player {
         return hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET;
     }
 
-    RunOutcome run_video(ID3D11DeviceContext* context, IDXGISwapChain1* swap_chain,
-                         IMFDXGIDeviceManager* dxgi_mgr) {
+    RunOutcome run_video(ID3D11DeviceContext* context, IMFDXGIDeviceManager* dxgi_mgr) {
         std::vector<BYTE> scratch;
         bool first_iteration = true;
         LONGLONG resume_at = 0;  // where a pause stopped the video
 
         for (;;) {
             if (!first_iteration && !wait_if_paused()) return RunOutcome::stopped;
+            remove_leaving();
 
             VideoReader vr;
             if (!open_video_reader(media, dxgi_mgr, vr)) {
                 wlog::warn("Animator: cannot open video " + utf8_name(media));
                 return RunOutcome::stopped;
             }
-            crop_to_screen(vr, static_cast<UINT>(rect.width), static_cast<UINT>(rect.height));
-            const HRESULT init_resize_hr = swap_chain->ResizeBuffers(0, vr.width, vr.height, DXGI_FORMAT_UNKNOWN, 0);
+            // What each surface copies out of a frame. These hold no reader, so that a pause frees it.
+            std::vector<VideoReader> views;
+            const auto lay_out = [&] {
+                const auto parts = parts_of(vr.width, vr.height);
+                VideoReader view = vr;
+                view.reader.Reset();
+                views.assign(parts.size(), view);
+                for (std::size_t i = 0; i < parts.size(); ++i) crop_to_part(views[i], parts[i]);
+                return size_surfaces(parts);
+            };
+            const HRESULT init_resize_hr = lay_out();
             if (FAILED(init_resize_hr)) {
                 wlog::warn("Animator: cannot size the surface for " + utf8_name(media));
                 return is_device_lost(init_resize_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
@@ -580,14 +703,20 @@ struct Animator::Player {
             auto base_wall = Clock::now();
             LONGLONG base_ts = -1;
             LONGLONG last_ts = 0;
+            LONGLONG last_duration = 0;
             bool need_reopen = false;
             bool presented = false;
+            bool joining = false;     // the next frame starts another round
+            bool join_logged = false;
+            const LONGLONG length = video_length(vr.reader.Get());
+            std::future<VideoStart> next;  // the next round, opened shortly before this one ends
+            std::future<void> closing;     // closing a decoder takes time, so it does not hold up a frame
 
             while (!need_reopen) {
                 {
                     std::lock_guard guard(lock);
                     if (stopping) return RunOutcome::stopped;
-                    if (paused && presented) {
+                    if ((paused || !leaving.empty()) && presented) {
                         // Release the decoder while paused so GPU/CPU video resources drop to zero.
                         resume_at = last_ts;
                         need_reopen = true;
@@ -610,8 +739,7 @@ struct Animator::Player {
                         wlog::warn("Animator: cannot refresh video format for " + utf8_name(media));
                         return RunOutcome::stopped;
                     }
-                    crop_to_screen(vr, static_cast<UINT>(rect.width), static_cast<UINT>(rect.height));
-                    const HRESULT resize_hr = swap_chain->ResizeBuffers(0, vr.width, vr.height, DXGI_FORMAT_UNKNOWN, 0);
+                    const HRESULT resize_hr = lay_out();
                     if (FAILED(resize_hr)) {
                         wlog::warn("Animator: cannot resize the surface for " + utf8_name(media));
                         return is_device_lost(resize_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
@@ -622,26 +750,63 @@ struct Animator::Player {
                         wlog::warn("Animator: no playable video frames in " + utf8_name(media));
                         return RunOutcome::stopped;
                     }
-                    PROPVARIANT pos;
-                    PropVariantInit(&pos);
-                    pos.vt = VT_I8;
-                    pos.hVal.QuadPart = 0;
-                    if (FAILED(vr.reader->SetCurrentPosition(GUID_NULL, pos))) {
-                        PropVariantClear(&pos);
-                        need_reopen = true;
-                        break;
-                    }
-                    PropVariantClear(&pos);
+                    // The next round starts when the last frame has had its time, or now if that frame was not seen.
+                    if (base_ts < 0) base_wall = Clock::now();
+                    else base_wall += std::chrono::microseconds((last_ts - base_ts + last_duration) / 10);
                     base_ts = -1;
-                    continue;
+                    joining = true;
+                    VideoStart start;
+                    if (next.valid()) start = next.get();
+                    if (!start.sample) {
+                        PROPVARIANT pos;
+                        PropVariantInit(&pos);
+                        pos.vt = VT_I8;
+                        pos.hVal.QuadPart = 0;
+                        const HRESULT seek_hr = vr.reader->SetCurrentPosition(GUID_NULL, pos);
+                        PropVariantClear(&pos);
+                        if (FAILED(seek_hr)) {
+                            need_reopen = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    closing = std::async(std::launch::async, [old = std::move(vr.reader)]() mutable { old.Reset(); });
+                    const bool same = same_format(vr, start.video);
+                    vr = std::move(start.video);
+                    sample = std::move(start.sample);
+                    ts = start.time;
+                    if (!same) {
+                        const HRESULT resize_hr = lay_out();
+                        if (FAILED(resize_hr)) {
+                            wlog::warn("Animator: cannot resize the surface for " + utf8_name(media));
+                            return is_device_lost(resize_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
+                        }
+                    }
                 }
                 if (!sample) continue;
+                LONGLONG duration = 0;
+                if (SUCCEEDED(sample->GetSampleDuration(&duration)) && duration > 0) last_duration = duration;
+                else if (base_ts >= 0 && ts > last_ts) last_duration = ts - last_ts;
                 last_ts = ts;
+                if (!next.valid() && length > 0 && ts >= length - kPrepareAhead) {
+                    next = std::async(std::launch::async, [path = media, mgr = ComPtr<IMFDXGIDeviceManager>(dxgi_mgr)] {
+                        return open_video_start(path, mgr.Get());
+                    });
+                }
 
                 if (base_ts < 0) {
                     base_ts = ts;
-                    base_wall = Clock::now();
-                } else if (ts > base_ts) {
+                    if (!joining) base_wall = Clock::now();
+                }
+                if (joining && !join_logged) {
+                    // Above zero, the next round was ready too late.
+                    const auto late = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - base_wall);
+                    wlog::info("Animator: " + utf8_name(media) + " starts again, " +
+                               std::to_string(std::max<long long>(0, late.count())) + " ms late");
+                    join_logged = true;
+                }
+                joining = false;
+                if (presented) {
                     const auto offset = std::chrono::microseconds((ts - base_ts) / 10);
                     if (Clock::now() - (base_wall + offset) > std::chrono::milliseconds(500)) {
                         // This PC cannot keep up, or was busy: carry on from here instead of rushing to catch up.
@@ -654,37 +819,37 @@ struct Animator::Player {
                     }
                 }
 
-                ComPtr<ID3D11Texture2D> back_buffer;
-                if (SUCCEEDED(swap_chain->GetBuffer(0, IID_PPV_ARGS(&back_buffer)))) {
-                    if (upload_sample_to_backbuffer(sample.Get(), vr, context, back_buffer.Get(), scratch)) {
-                        const HRESULT present_hr = swap_chain->Present(1, 0);
-                        if (FAILED(present_hr)) {
-                            wlog::warn("Animator: video presentation failed");
-                            return is_device_lost(present_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
-                        }
-                        presented = true;
-                        signal_init(true);
-                        if (present_hr == DXGI_STATUS_OCCLUDED) {
-                            base_ts = -1;
-                            if (!sleep_until_or_interrupt(Clock::now() + std::chrono::milliseconds(500))) {
-                                need_reopen = true;
-                                break;
-                            }
-                        }
-                    } else {
+                for (std::size_t i = 0; i < surfaces.size(); ++i) {
+                    ComPtr<ID3D11Texture2D> back_buffer;
+                    if (FAILED(surfaces[i].chain->GetBuffer(0, IID_PPV_ARGS(&back_buffer)))) {
+                        wlog::warn("Animator: cannot acquire video surface");
+                        return RunOutcome::stopped;
+                    }
+                    if (!upload_sample_to_backbuffer(sample.Get(), views[i], context, back_buffer.Get(), scratch)) {
                         wlog::warn("Animator: cannot upload video frame");
                         return RunOutcome::stopped;
                     }
-                } else {
-                    wlog::warn("Animator: cannot acquire video surface");
-                    return RunOutcome::stopped;
+                }
+                const HRESULT present_hr = present();
+                if (FAILED(present_hr)) {
+                    wlog::warn("Animator: video presentation failed");
+                    return is_device_lost(present_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
+                }
+                presented = true;
+                signal_init(true);
+                if (present_hr == DXGI_STATUS_OCCLUDED) {
+                    base_ts = -1;
+                    if (!sleep_until_or_interrupt(Clock::now() + std::chrono::milliseconds(500))) {
+                        need_reopen = true;
+                        break;
+                    }
                 }
             }
             // vr goes out of scope here, releasing the IMFSourceReader while paused.
         }
     }
 
-    RunOutcome run_wic_animation(ID3D11DeviceContext* context, IDXGISwapChain1* swap_chain) {
+    RunOutcome run_wic_animation(ID3D11DeviceContext* context) {
         const core::wic::ComScope com;
         if (!com.usable()) return RunOutcome::stopped;
 
@@ -698,6 +863,7 @@ struct Animator::Player {
 
         for (;;) {
             if (!first_iteration && !wait_if_paused()) return RunOutcome::stopped;
+            remove_leaving();
 
             ComPtr<IWICBitmapDecoder> decoder;
             if (FAILED(factory->CreateDecoderFromFilename(media.c_str(), nullptr, GENERIC_READ,
@@ -724,11 +890,10 @@ struct Animator::Player {
                     return RunOutcome::stopped;
             }
             if (!media_w || !media_h) return RunOutcome::stopped;
-            const CoverCrop crop = cover_crop(media_w, media_h, static_cast<UINT>(rect.width),
-                                              static_cast<UINT>(rect.height));
+            const auto parts = parts_of(media_w, media_h);
             // The whole picture is composed in memory, so its full size is limited, not only the crop.
             if (media_w > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || media_h > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
-                FAILED(swap_chain->ResizeBuffers(0, crop.width, crop.height, DXGI_FORMAT_UNKNOWN, 0))) {
+                FAILED(size_surfaces(parts))) {
                 wlog::warn("Animator: cannot size the surface for " + utf8_name(media));
                 return RunOutcome::stopped;
             }
@@ -749,7 +914,7 @@ struct Animator::Player {
                     {
                         std::lock_guard guard(lock);
                         if (stopping) return RunOutcome::stopped;
-                        if (paused && presented) {
+                        if ((paused || !leaving.empty()) && presented) {
                             need_reopen = true;
                             break;
                         }
@@ -820,30 +985,31 @@ struct Animator::Player {
                         }
                     }
 
-                    ComPtr<ID3D11Texture2D> back_buffer;
-                    if (SUCCEEDED(swap_chain->GetBuffer(0, IID_PPV_ARGS(&back_buffer)))) {
+                    for (std::size_t n = 0; n < surfaces.size(); ++n) {
+                        ComPtr<ID3D11Texture2D> back_buffer;
+                        if (FAILED(surfaces[n].chain->GetBuffer(0, IID_PPV_ARGS(&back_buffer)))) {
+                            wlog::warn("Animator: cannot acquire image surface");
+                            return RunOutcome::stopped;
+                        }
                         const std::uint32_t* visible =
-                            canvas.data() + static_cast<std::size_t>(crop.y) * media_w + crop.x;
+                            canvas.data() + static_cast<std::size_t>(parts[n].y) * media_w + parts[n].x;
                         context->UpdateSubresource(back_buffer.Get(), 0, nullptr, visible, media_w * 4, 0);
-                        const HRESULT present_hr = swap_chain->Present(1, 0);
-                        if (FAILED(present_hr)) {
-                            wlog::warn("Animator: image presentation failed");
-                            return is_device_lost(present_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
+                    }
+                    const HRESULT present_hr = present();
+                    if (FAILED(present_hr)) {
+                        wlog::warn("Animator: image presentation failed");
+                        return is_device_lost(present_hr) ? RunOutcome::device_lost : RunOutcome::stopped;
+                    }
+                    presented = true;
+                    decoded_this_loop = true;
+                    signal_init(true);
+                    if (present_hr == DXGI_STATUS_OCCLUDED) {
+                        next_frame_time.reset();
+                        if (!sleep_until_or_interrupt(Clock::now() + std::chrono::milliseconds(500))) {
+                            need_reopen = true;
+                            break;
                         }
-                        presented = true;
-                        decoded_this_loop = true;
-                        signal_init(true);
-                        if (present_hr == DXGI_STATUS_OCCLUDED) {
-                            next_frame_time.reset();
-                            if (!sleep_until_or_interrupt(Clock::now() + std::chrono::milliseconds(500))) {
-                                need_reopen = true;
-                                break;
-                            }
-                            continue;
-                        }
-                    } else {
-                        wlog::warn("Animator: cannot acquire image surface");
-                        return RunOutcome::stopped;
+                        continue;
                     }
 
                     // GIF disposal: 2 clears the frame's area, 3 restores what was there before it.
@@ -894,36 +1060,42 @@ struct Animator::Player {
             return;
         }
 
-        POINT corners[2] = {
-            {rect.x, rect.y},
-            {rect.x + static_cast<int>(rect.width), rect.y + static_cast<int>(rect.height)},
-        };
-        SetLastError(0);
-        if (!MapWindowPoints(HWND_DESKTOP, parent, corners, 2) && GetLastError() != 0) {
-            wlog::warn("Animator: MapWindowPoints failed");
-            return;
-        }
-
-        HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, kSurfaceClass, L"", WS_CHILD | WS_DISABLED,
-                                    corners[0].x, corners[0].y, corners[1].x - corners[0].x,
-                                    corners[1].y - corners[0].y, parent, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!hwnd) {
-            wlog::warn("Animator: CreateWindowExW failed (error " + std::to_string(GetLastError()) + ")");
-            return;
-        }
-        struct WindowGuard {
-            HWND target;
-            HWND progman;
-            ~WindowGuard() {
-                if (target) DestroyWindow(target);
-                if (progman) {
-                    RedrawWindow(progman, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+        struct SurfaceGuard {
+            Player* self;
+            ~SurfaceGuard() {
+                for (auto& surface : self->surfaces) {
+                    surface.chain.Reset();
+                    DestroyWindow(surface.hwnd);
                 }
+                self->surfaces.clear();
+                self->redraw_desktop();
             }
-        } window_guard{hwnd, desktop.progman};
-        SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-        const HWND after = (parent == desktop.progman && desktop.def_view) ? desktop.def_view : HWND_TOP;
-        SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        } surface_guard{this};
+        progman = desktop.progman;
+        for (const auto& screen : screens) {
+            const auto& rect = screen.rect;
+            POINT corners[2] = {
+                {rect.x, rect.y},
+                {rect.x + static_cast<int>(rect.width), rect.y + static_cast<int>(rect.height)},
+            };
+            SetLastError(0);
+            if (!MapWindowPoints(HWND_DESKTOP, parent, corners, 2) && GetLastError() != 0) {
+                wlog::warn("Animator: MapWindowPoints failed");
+                return;
+            }
+            HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, kSurfaceClass, L"", WS_CHILD | WS_DISABLED,
+                                        corners[0].x, corners[0].y, corners[1].x - corners[0].x,
+                                        corners[1].y - corners[0].y, parent, nullptr, GetModuleHandleW(nullptr),
+                                        nullptr);
+            if (!hwnd) {
+                wlog::warn("Animator: CreateWindowExW failed (error " + std::to_string(GetLastError()) + ")");
+                return;
+            }
+            surfaces.push_back({screen.monitor_id, rect, hwnd, nullptr});
+            SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+            const HWND after = (parent == desktop.progman && desktop.def_view) ? desktop.def_view : HWND_TOP;
+            SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
 
         for (int device_attempt = 0; device_attempt < 3; ++device_attempt) {
             ComPtr<ID3D11Device> device;
@@ -938,7 +1110,6 @@ struct Animator::Player {
             ComPtr<IDXGIDevice> dxgi_device;
             ComPtr<IDXGIAdapter> adapter;
             ComPtr<IDXGIFactory2> factory;
-            ComPtr<IDXGISwapChain1> swap_chain;
             if (SUCCEEDED(hr)) {
                 ComPtr<ID3D10Multithread> mt;
                 if (SUCCEEDED(device.As(&mt))) mt->SetMultithreadProtected(TRUE);
@@ -946,21 +1117,22 @@ struct Animator::Player {
             }
             if (SUCCEEDED(hr)) hr = dxgi_device->GetAdapter(&adapter);
             if (SUCCEEDED(hr)) hr = adapter->GetParent(IID_PPV_ARGS(&factory));
-            if (SUCCEEDED(hr)) {
+            for (auto& surface : surfaces) {
+                if (FAILED(hr)) break;
                 DXGI_SWAP_CHAIN_DESC1 desc{};
-                desc.Width = static_cast<UINT>(rect.width);
-                desc.Height = static_cast<UINT>(rect.height);
+                desc.Width = static_cast<UINT>(surface.rect.width);
+                desc.Height = static_cast<UINT>(surface.rect.height);
                 desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
                 desc.SampleDesc.Count = 1;
                 desc.Scaling = DXGI_SCALING_STRETCH;
                 desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
                 desc.BufferCount = 2;
                 desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-                hr = factory->CreateSwapChainForHwnd(device.Get(), hwnd, &desc, nullptr, nullptr, &swap_chain);
+                hr = factory->CreateSwapChainForHwnd(device.Get(), surface.hwnd, &desc, nullptr, nullptr, &surface.chain);
             }
 
             RunOutcome outcome = RunOutcome::stopped;
-            if (SUCCEEDED(hr) && swap_chain) {
+            if (SUCCEEDED(hr)) {
                 if (is_video_ext(media)) {
                     const MfSession mf;
                     if (!mf.ok()) {
@@ -971,10 +1143,10 @@ struct Animator::Player {
                         if (SUCCEEDED(MFCreateDXGIDeviceManager(&reset_token, &dxgi_mgr))) {
                             if (FAILED(dxgi_mgr->ResetDevice(device.Get(), reset_token))) dxgi_mgr.Reset();
                         }
-                        outcome = run_video(context.Get(), swap_chain.Get(), dxgi_mgr.Get());
+                        outcome = run_video(context.Get(), dxgi_mgr.Get());
                     }
                 } else {
-                    outcome = run_wic_animation(context.Get(), swap_chain.Get());
+                    outcome = run_wic_animation(context.Get());
                 }
             } else {
                 wlog::warn("Animator: Direct3D11 swap chain setup failed");
@@ -982,7 +1154,7 @@ struct Animator::Player {
 
             // Whatever failed first, a graphics driver that restarted is the reason, also while paused.
             if (device && FAILED(device->GetDeviceRemovedReason())) outcome = RunOutcome::device_lost;
-            swap_chain.Reset();
+            for (auto& surface : surfaces) surface.chain.Reset();
             context.Reset();
             device.Reset();
 
@@ -998,11 +1170,11 @@ struct Animator::Player {
 Animator::Animator() = default;
 Animator::~Animator() { stop_all(); }
 
-bool Animator::start(const std::wstring& monitor_id, core::ScreenRect rect, const std::filesystem::path& media_path) {
+bool Animator::start(const std::vector<Assignment>& screens) {
     // The current player keeps running until the new one is ready, so a file that cannot play leaves it alone.
     auto player = std::make_shared<Player>();
-    player->rect = rect;
-    player->media = media_path;
+    player->screens = screens;
+    player->media = screens.front().media;
     player->paused = paused_;
     auto init_future = player->init_promise.get_future();
     // The thread shares ownership, so a player that has to be abandoned below stays valid until it ends.
@@ -1015,7 +1187,7 @@ bool Animator::start(const std::wstring& monitor_id, core::ScreenRect rect, cons
         }
     });
     if (init_future.wait_for(kStartLimit) != std::future_status::ready) {
-        wlog::warn("Animator: " + utf8_name(media_path) + " did not start in time");
+        wlog::warn("Animator: " + utf8_name(player->media) + " did not start in time");
         player->request_stop();
         player->thread.detach();
         return false;
@@ -1025,28 +1197,52 @@ bool Animator::start(const std::wstring& monitor_id, core::ScreenRect rect, cons
         if (player->thread.joinable()) player->thread.join();
         return false;
     }
-    stop(monitor_id);
-    players_[monitor_id] = std::move(player);
+    for (const auto& screen : screens) players_[screen.monitor_id] = player;
     return true;
 }
 
-void Animator::stop(const std::wstring& monitor_id) {
-    const auto it = players_.find(monitor_id);
-    if (it == players_.end()) return;
-    it->second->request_stop();
-    if (it->second->thread.joinable()) it->second->thread.join();
-    players_.erase(it);
+void Animator::stop(const std::vector<std::wstring>& monitor_ids) {
+    std::map<std::shared_ptr<Player>, std::vector<std::wstring>> left;
+    for (const auto& id : monitor_ids) {
+        const auto it = players_.find(id);
+        if (it == players_.end()) continue;
+        left[it->second].push_back(id);
+        players_.erase(it);
+    }
+    for (const auto& [player, ids] : left) {
+        const bool still_used = std::any_of(players_.begin(), players_.end(),
+                                            [&](const auto& entry) { return entry.second == player; });
+        if (still_used) player->leave(ids);
+        else player->request_stop();
+    }
+    for (const auto& [player, ids] : left) {
+        const bool still_used = std::any_of(players_.begin(), players_.end(),
+                                            [&](const auto& entry) { return entry.second == player; });
+        if (!still_used && player->thread.joinable()) player->thread.join();
+    }
 }
 
 std::optional<std::filesystem::path> Animator::start_group(const std::vector<Assignment>& assignments) {
     Animator pending;
     pending.set_paused(paused_);
-    for (const auto& [id, rect, media] : assignments) {
-        if (!pending.start(id, rect, media)) return media;
+    std::vector<Assignment> across;
+    for (const auto& assignment : assignments) {
+        if (assignment.across) across.push_back(assignment);
+        else if (!pending.start({assignment})) return assignment.media;
     }
-    for (const auto& [id, player] : pending.players_) stop(id);
+    if (!across.empty() && !pending.start(across)) return across.front().media;
+    std::vector<std::wstring> ids;
+    for (const auto& [id, player] : pending.players_) ids.push_back(id);
+    stop(ids);
     players_.merge(pending.players_);
     return {};
+}
+
+bool Animator::plays_across(const std::filesystem::path& media, int gap) const {
+    if (players_.size() < 2) return false;
+    const auto& first = players_.begin()->second;
+    return first->media == media && first->screens.size() == players_.size() && first->screens.front().gap == gap &&
+           std::all_of(players_.begin(), players_.end(), [&](const auto& entry) { return entry.second == first; });
 }
 
 void Animator::stop_all() {
@@ -1064,7 +1260,16 @@ void Animator::set_paused(bool paused) {
 
 void Animator::resume_visible(const std::function<bool(const core::ScreenRect&)>& covered) {
     paused_ = false;
-    for (auto& [id, player] : players_) player->set_paused(covered(player->rect));
+    // An animation across several monitors plays while any of them can be seen.
+    std::map<std::shared_ptr<Player>, bool> hidden;
+    for (const auto& [id, player] : players_) {
+        const auto screen = std::find_if(player->screens.begin(), player->screens.end(),
+                                         [&](const Assignment& s) { return s.monitor_id == id; });
+        const bool here = screen != player->screens.end() && covered(screen->rect);
+        const auto [entry, added] = hidden.try_emplace(player, here);
+        if (!added) entry->second = entry->second && here;
+    }
+    for (const auto& [player, all_covered] : hidden) player->set_paused(all_covered);
 }
 
 std::vector<std::filesystem::path> Animator::reap_finished() {

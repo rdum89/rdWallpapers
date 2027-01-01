@@ -5,6 +5,13 @@ The source code of every part is at https://crates.io/crates/<name>, including t
 Public License (MPL-2.0). JSON for Modern C++ is at https://github.com/nlohmann/json, and @tauri-apps/api at
 https://github.com/tauri-apps/tauri.
 
+The Great Wave example wallpapers are made from two prints by Katsushika Hokusai, photographed by The Metropolitan Museum
+of Art, New York, which marks both pictures as public domain. They were placed on a blue background.
+Growing Pipes was made for this app.
+
+  Under the Wave off Kanagawa (The Great Wave), JP1847 - https://www.metmuseum.org/art/collection/search/45434
+  South Wind, Clear Sky (Red Fuji), JP2568 - https://www.metmuseum.org/art/collection/search/57007
+
 These parts do not come with a licence file. Their licence and authors, as published:
 
   alloc-stdlib 0.3.0 - BSD-3-Clause - Daniel Reiter Horn <danielrh@dropbox.com> - https://github.com/dropbox/rust-alloc-no-stdlib

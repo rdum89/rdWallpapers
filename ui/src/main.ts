@@ -103,11 +103,11 @@ function barText(): [string, string, boolean?] {
   if (item) {
     const note = movable()
       ? "Drag it on a screen to move it. Double-click to centre it."
-      : item.animated ? "Moving wallpaper" : `${item.width} × ${item.height}`;
+      : item.animated ? `Moving, ${item.width} × ${item.height}` : `${item.width} × ${item.height}`;
     return [fileName(item.path), note];
   }
   if (app.status?.last_problem) return [app.status.last_problem, nextChange(), true];
-  if (!(app.config.library_folders ?? []).length) return ["Welcome", "Choose a folder of your own pictures, or try one below."];
+  if (!(app.config.library_folders ?? []).length) return ["Welcome", "Choose a folder of your own pictures, or try an example below."];
   if (!app.library.length) return [app.status?.scanning ? "Looking for pictures…" : "No pictures yet", "Choose a folder with pictures in it."];
   return [monitors().length > 1 ? "Choose a picture to see it on your screens" : "Choose a picture to see it on your screen", nextChange()];
 }
@@ -130,7 +130,7 @@ function barControls(): Node[] {
   const settings = overrideFor(item.path);
   const spanning = isSpanning(item) && monitors().length > 1;
   const nodes: (Node | false)[] = [
-    monitors().length > 1 && !item.animated &&
+    monitors().length > 1 &&
       el("button", { class: "btn main", "data-id": "span", onclick: () => void put(item, null) }, `Set across ${allScreens()}`),
     !spanning && !item.animated &&
       picker("Fit", settings.fit_mode ?? "", [
@@ -250,10 +250,10 @@ function openMenu(item: Item, x: number, y: number) {
   menu.replaceChildren(
     ...list.map((monitor, index) =>
       entry(list.length > 1 ? `Set on screen ${index + 1}` : "Set as wallpaper", () => void put(item, monitor), stuck)),
-    ...(list.length > 1 && !item.animated ? [entry(`Set across ${allScreens()} screens`, () => void put(item, null), stuck)] : []),
+    ...(list.length > 1 ? [entry(`Set across ${allScreens()} screens`, () => void put(item, null), stuck)] : []),
     el("hr"),
     entry(out ? "Put back in the slideshow" : "Leave out of the slideshow", () => own(item, { excluded: !out }), !!app.error),
-    ...(isBundled(item) ? [] : [entry("Move to the Recycle Bin", () => void remove(item), !!app.error)]),
+    entry("Move to the Recycle Bin", () => void remove(item), !!app.error),
   );
   menu.hidden = false;
   const box = menu.getBoundingClientRect();
@@ -279,7 +279,11 @@ function ask(question: string, note: string, yes: string): Promise<boolean> {
 }
 async function remove(item: Item) {
   const name = fileName(item.path);
-  if (!(await ask(`Move ${name} to the Recycle Bin?`, "The file leaves your pictures folder. You can restore it from the Recycle Bin.", "Move it"))) return;
+  const bundled = isBundled(item);
+  const note = bundled
+    ? "You can restore it from the Recycle Bin. It also comes back when you install or update the app."
+    : "The file leaves your pictures folder. You can restore it from the Recycle Bin.";
+  if (!(await ask(`Move ${name} to the Recycle Bin?`, note, "Move it"))) return;
   try {
     await invoke<boolean>("delete_wallpaper", { path: item.path });
   } catch (error) {
@@ -287,6 +291,8 @@ async function remove(item: Item) {
   }
   setLibrary(app.library.filter((other) => other.path !== item.path), Object.fromEntries(app.thumbs));
   clearOverride(item.path);
+  // An example that comes back with an update still stays out of the slideshow.
+  if (bundled) setOverride(item.path, { excluded: true });
   void save();
   renderLibrary();
   renderAll();

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+### New
+- One moving wallpaper can go across all your screens, with **Set across both**. Very wide ones do so by themselves.
+
+### Changed
+- The app comes with new examples instead of the aquarium: The Great Wave in 1080p, 1440p, 4K and for two screens, and Growing Pipes, a moving one in two sizes. Updating removes the aquarium.
+
+### Better
+- Moving wallpapers start again without a pause.
+- A wallpaper you set yourself comes back after a restart, also when it is left out of the slideshow.
+
 ## 1.0.1
 
 ### Better

@@ -343,7 +343,9 @@ async fn delete_wallpaper(window: tauri::WebviewWindow, path: String) -> Result<
         if !canon.is_file() {
             return Err("Target is not a file.".into());
         }
-        if !folders.iter().any(|folder| is_inside_folder(&canon, Path::new(folder))) {
+        // The examples that come with the app are in the library too.
+        let examples = install_dir().join("wallpapers");
+        if !is_inside_folder(&canon, &examples) && !folders.iter().any(|folder| is_inside_folder(&canon, Path::new(folder))) {
             return Err("Refused to delete a file outside the wallpapers folder.".into());
         }
         daemon::move_to_recycle_bin(&canon, owner)?;

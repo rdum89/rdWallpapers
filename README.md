@@ -9,27 +9,30 @@ Lightweight Windows wallpaper app that gives every screen a picture or moving wa
 
 ## Download
 
-Get `rdWallpapers-1.0.1-win-x64.zip` from the [Releases](https://github.com/rdum89/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
+Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum89/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
 
 1. Right-click the zip and choose **Extract All**.
-2. Open the extracted folder and double-click `rdWallpapers-Setup-1.0.1.exe`.
+2. Open the extracted folder and double-click `rdWallpapers-Setup-1.1.0.exe`.
 3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because the app isn't signed.
 
 ## Features
 
 - **See it first:** Your screens are shown to scale at the top of the window. Click a picture to try it on them before you set it.
-- **Made for more than one screen:** Set a picture on one screen, or spread one wide picture across all of them.
+- **Made for more than one screen:** Set a picture on one screen, or spread one wide picture or moving wallpaper across all of them.
 - **Moving wallpapers:** Plays MP4, WebM, GIF and WebP files behind your desktop icons.
 - **Slideshow:** Changes your wallpaper as often as every minute or as rarely as every week, or never.
 - **Small pictures look right:** They get a picture frame instead of being stretched.
 - **Light on your PC:** Moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
 - **Private:** No account, no ads and no tracking. Your pictures stay on your PC.
 
-## Aquarium included
+## Examples included
 
-An original moving aquarium comes with the app, in the spirit of the screensavers on 1990s magazine CD-ROMs.
+Six examples come with the app, so you can try it before you add your own pictures:
 
-![The moving aquarium wallpaper](assets/aquarium.webp)
+- Hokusai's *The Great Wave* in 1080p, 1440p and 4K, and one for two screens with his *Red Fuji* beside it.
+- *Growing Pipes*, a moving wallpaper in the style of a 1990s screensaver. It was made for this app and fits one screen or two. `Growing Pipes.mp4` plays on any PC. `Growing Pipes 4K screens.webm` is sharp on two 4K screens, and needs a newer graphics card to play smoothly.
+
+Both prints come from The Metropolitan Museum of Art ([The Great Wave](https://www.metmuseum.org/art/collection/search/45434), [Red Fuji](https://www.metmuseum.org/art/collection/search/57007)), which marks them as public domain.
 
 ## Usage
 

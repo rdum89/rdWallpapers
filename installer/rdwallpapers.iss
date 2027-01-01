@@ -4,7 +4,7 @@
 ; - "Start with Windows" adds the HKCU Run value; the settings window keeps it in step.
 ; - Uninstall closes rdWallpapers, puts back the recorded wallpaper, and asks whether to keep data\.
 
-#define AppVersion "1.0.1"
+#define AppVersion "1.1.0"
 
 [Setup]
 AppId={{3D9A51C4-8E27-4B0F-A6C3-5F7E19B2D860}
@@ -47,6 +47,10 @@ Source: "..\build\release\Release\rdwallpapers.exe"; DestDir: "{app}"; Flags: ig
 Source: "..\ui\src-tauri\target\release\rdwallpapers-ui.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "wallpapers\*"; DestDir: "{app}\wallpapers"; Flags: ignoreversion
 Source: "THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; 1.0.0 and 1.0.1 came with this wallpaper. Nothing else in the folder is touched.
+Type: files; Name: "{app}\wallpapers\Aquarium.mp4"
 
 [Dirs]
 Name: "{app}\data"

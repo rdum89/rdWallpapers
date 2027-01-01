@@ -105,7 +105,6 @@ ShuffledDeck::Key ShuffledDeck::key_for(const std::filesystem::path& path) {
 }
 
 bool ShuffledDeck::panoramic(const DeckItem& item) {
-    if (item.image.animated) return false;
     if (item.span_both_screens.has_value()) return *item.span_both_screens;
     return item.force_panoramic || item.fit_mode == "span" || (item.image.height != 0 &&
         static_cast<double>(item.image.width) / item.image.height >= 2.4);
@@ -123,14 +122,22 @@ bool ShuffledDeck::eligible(const DeckItem& item, const DisplayInfo& display) {
 std::optional<std::filesystem::path> ShuffledDeck::current_on(const std::wstring& display_id) const {
     const auto shown = current_.find(display_id);
     if (shown == current_.end()) return std::nullopt;
-    const auto found = items_.find(shown->second);
-    if (found == items_.end()) return std::nullopt;
-    return found->second.image.path;
+    const auto* item = in_library(shown->second);
+    if (!item) return std::nullopt;
+    return item->image.path;
+}
+
+const DeckItem* ShuffledDeck::in_library(const Key& key) const {
+    for (const auto* items : {&items_, &left_out_}) {
+        const auto found = items->find(key);
+        if (found != items->end()) return &found->second;
+    }
+    return nullptr;
 }
 
 void ShuffledDeck::set_current(const std::wstring& display_id, const std::filesystem::path& path) {
     const auto key = key_for(path);
-    if (items_.contains(key)) current_[display_id] = key;
+    if (in_library(key)) current_[display_id] = key;
 }
 
 std::vector<DeckAssignment> ShuffledDeck::preview(const DeckItem& item, const std::vector<DisplayInfo>& displays) {
@@ -151,9 +158,10 @@ std::vector<DeckAssignment> ShuffledDeck::preview(const DeckItem& item, const st
 
 void ShuffledDeck::reconcile(std::vector<DeckItem> items) {
     ItemMap replacement;
+    ItemMap left_out;
     for (auto& item : items) {
-        if (item.excluded) continue;
-        replacement[key_for(item.image.path)] = std::move(item);
+        const auto key = key_for(item.image.path);
+        (item.excluded ? left_out : replacement)[key] = std::move(item);
     }
 
     std::erase_if(order_, [&](const Key& key) { return !replacement.contains(key); });
@@ -162,7 +170,7 @@ void ShuffledDeck::reconcile(std::vector<DeckItem> items) {
         else ++it;
     }
     for (auto it = current_.begin(); it != current_.end();) {
-        if (!replacement.contains(it->second)) it = current_.erase(it);
+        if (!replacement.contains(it->second) && !left_out.contains(it->second)) it = current_.erase(it);
         else ++it;
     }
     for (auto it = last_shown_.begin(); it != last_shown_.end();) {
@@ -189,6 +197,7 @@ void ShuffledDeck::reconcile(std::vector<DeckItem> items) {
         }
     }
     items_ = std::move(replacement);
+    left_out_ = std::move(left_out);
 }
 
 void ShuffledDeck::begin_cycle() {
@@ -368,7 +377,7 @@ std::optional<std::string> ShuffledDeck::load_state(const std::filesystem::path&
         for (auto it = data.at("current").begin(); it != data.at("current").end(); ++it) {
             if (!it.value().is_string()) throw std::runtime_error("Current display entries must be paths");
             const auto key = key_for(path_from_utf8(it.value().get<std::string>()));
-            if (items_.contains(key)) restored_current[utf8_to_wide(it.key())] = key;
+            if (in_library(key)) restored_current[utf8_to_wide(it.key())] = key;
         }
 
         DeckRuntimeState restored_runtime;
@@ -442,10 +451,7 @@ std::optional<std::string> ShuffledDeck::save_state(const std::filesystem::path&
             if (found != items_.end()) data["last_shown"][path_to_utf8(found->second.image.path)] = tick;
         }
         for (const auto& [display, key] : current_) {
-            const auto current_item = items_.find(key);
-            if (current_item != items_.end()) {
-                data["current"][wide_to_utf8(display)] = path_to_utf8(current_item->second.image.path);
-            }
+            if (const auto* item = in_library(key)) data["current"][wide_to_utf8(display)] = path_to_utf8(item->image.path);
         }
 
         if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path());

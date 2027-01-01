@@ -71,7 +71,8 @@ public:
     bool cycle_complete() const noexcept { return shown_.size() >= order_.size(); }
     void reshuffle() { begin_cycle(); }
 
-    // The library picture the deck last gave this display, if it is still in the library.
+    // The library picture this display last got, if it is still in the library. It can be one that is left out
+    // of the slideshow and was chosen by hand.
     std::optional<std::filesystem::path> current_on(const std::wstring& display_id) const;
 
     // Records a manually applied wallpaper on one display without advancing the deck order.
@@ -81,6 +82,9 @@ public:
     // a panoramic picture spans every display; another goes to each display it suits.
     static std::vector<DeckAssignment> preview(const DeckItem& item, const std::vector<DisplayInfo>& displays);
 
+    // Whether a picture or moving wallpaper goes across all screens when there is more than one.
+    static bool panoramic(const DeckItem& item);
+
 private:
     using Key = std::wstring;
     using KeySet = std::set<Key, CaseInsensitivePathLess>;
@@ -88,7 +92,6 @@ private:
     using LastShownMap = std::map<Key, std::uint64_t, CaseInsensitivePathLess>;
 
     static Key key_for(const std::filesystem::path& path);
-    static bool panoramic(const DeckItem& item);
     static bool eligible(const DeckItem& item, const DisplayInfo& display);
     void begin_cycle();
     void mark_shown(const Key& key, const std::vector<std::wstring>& display_ids);
@@ -96,7 +99,11 @@ private:
     const DeckItem* least_recent_eligible(const DisplayInfo& display, const KeySet& selected,
                                           bool allow_blocked = false) const;
 
+    // A picture in the library, whether or not it is left out of the slideshow.
+    const DeckItem* in_library(const Key& key) const;
+
     ItemMap items_;
+    ItemMap left_out_;  // never dealt, but one can be on a display
     std::vector<Key> order_;
     KeySet shown_;
     std::map<std::wstring, Key> current_;

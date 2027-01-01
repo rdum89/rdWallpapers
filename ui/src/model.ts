@@ -169,7 +169,8 @@ export function clearOverride(path: string) {
 // ---------- rules shared with the daemon ----------
 export const slideshowOn = () => app.running && app.status?.state === "playing";
 export const hasSlideshowPictures = () => app.library.some((item) => !overrideFor(item.path).excluded);
-/** Pictures that come with the app are not in one of the person's own folders. */
+
+/** The examples that come with the app are not in one of the person's own folders. */
 export const isBundled = (item: Item) =>
   !(app.config.library_folders ?? []).some((folder: string) => key(item.path).startsWith(`${key(folder).replace(/[\\/]+$/, "")}\\`));
 
@@ -183,7 +184,6 @@ export const allScreens = () => (monitors().length === 2 ? "both" : "all");
 export const isSmall = (item: Item, monitor: Monitor) =>
   item.width < Math.min(monitor.width, 2560) || item.height < Math.min(monitor.height, 1440);
 export function isSpanning(item: Item): boolean {
-  if (item.animated) return false;
   const own = overrideFor(item.path);
   if (own.span_both_screens !== undefined) return own.span_both_screens;
   return !!own.force_panoramic || own.fit_mode === "span" || (item.height > 0 && item.width / item.height >= 2.4);

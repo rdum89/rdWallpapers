@@ -1,6 +1,6 @@
 # rdWallpapers
 
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdum89)
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Lightweight Windows wallpaper app that gives every screen a picture or moving wallpaper that suits it, and stays out of the way.
@@ -83,4 +83,4 @@ The licences of the open-source parts are listed in [THIRD-PARTY-NOTICES.txt](in
 
 rdWallpapers is free and open-source: no paywalls, no catch. If you enjoy it, you can leave a tip on Ko-fi. Totally optional; even a ⭐ on the repo helps!
 
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdum89)
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)

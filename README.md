@@ -1,15 +1,13 @@
 # rdWallpapers
 
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)
+[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue?style=flat-square)](LICENSE)
 
 Picture and video wallpapers for one screen or several.
 
 Part of [rd | works](https://rd-works.github.io). No ads, no accounts, no tracking. Built with AI, tested by me.
 
 ![Setting one wide picture across two screens, then a moving wallpaper](assets/demo.gif)
-
-![The rdWallpapers window, with one wide picture shown across two screens](assets/screenshot.png)
 
 ## Download
 
@@ -18,11 +16,11 @@ Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum
 1. Right-click the zip and choose **Extract All**.
 2. Open the extracted folder and double-click `rdWallpapers-Setup-1.1.0.exe`.
 
-**If Windows shows a warning:** Windows may say "Windows protected your PC" the first time you open it. That's because I don't have a paid signing certificate, which tells Windows who made an app. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it without offering that choice.
+**If Windows shows a warning:** Windows may say "Windows protected your PC" the first time you open it. That's because I don't have a paid signing certificate, which tells Windows who made an app. Signing costs money, so tips on [Ko-fi](https://ko-fi.com/rdworks) can go towards it. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it without offering that choice.
 
 **To check your download is the real file first,** open PowerShell in its folder and run `Get-FileHash .\rdWallpapers-*.zip`. The result should match the `sha256` code next to the file on the [release page](https://github.com/rdum89/rdWallpapers/releases/latest).
 
-## Features
+## What it does
 
 - **See it first:** Your screens are shown to scale at the top of the window. Click a picture to try it on them before you set it.
 - **Made for more than one screen:** Set a picture on one screen, or spread one wide picture or moving wallpaper across all of them.
@@ -32,13 +30,9 @@ Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum
 - **Light on your PC:** Moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
 - **Private:** No account, no ads and no tracking. Your pictures stay on your PC.
 
-## Compared with Windows
+![The rdWallpapers window, with one wide picture shown across two screens](assets/screenshot.png)
 
-Windows has picture slideshows. rdWallpapers adds moving wallpapers, lets you preview a picture on your screens first, and can spread one moving wallpaper across all of them.
-
-**Light on your PC:** moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
-
-## Examples included
+### Examples included
 
 Six examples come with the app, so you can try it before you add your own pictures:
 
@@ -47,7 +41,13 @@ Six examples come with the app, so you can try it before you add your own pictur
 
 Both prints come from The Metropolitan Museum of Art ([The Great Wave](https://www.metmuseum.org/art/collection/search/45434), [Red Fuji](https://www.metmuseum.org/art/collection/search/57007)), which marks them as public domain.
 
-## Usage
+### Compared with Windows
+
+Windows has picture slideshows. rdWallpapers adds moving wallpapers, lets you preview a picture on your screens first, and can spread one moving wallpaper across all of them.
+
+**Light on your PC:** moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
+
+## Using it
 
 1. Click **Choose folder** and choose a folder of pictures.
 2. Click a picture to see it on your screens.
@@ -55,9 +55,21 @@ Both prints come from The Metropolitan Museum of Art ([The Great Wave](https://w
 
 Right-click the icon near the clock for **Open rdWallpapers**, **Next picture** and **Exit**.
 
-Uninstalling puts your old wallpaper back. If you have deleted that picture, you get the standard Windows one. Some PCs need a free extension from the Microsoft Store for WebP or WebM files. `START HERE.txt`, inside the zip, covers other common problems.
+## Good to know
 
-## How it works
+Some PCs need a free extension from the Microsoft Store for WebP or WebM files. `START HERE.txt`, inside the zip, covers other common problems.
+
+### Uninstall
+
+Uninstalling puts your old wallpaper back. If you have deleted that picture, you get the standard Windows one.
+
+## Support
+
+rdWallpapers is free. If it's been useful, you can [support it on Ko-fi](https://ko-fi.com/rdworks). It's completely optional.
+
+## Technical details
+
+### How it works
 
 Two programs, so little stays running:
 
@@ -68,7 +80,7 @@ Two programs, so little stays running:
 
 Settings, thumbnails and the log are in the `data` folder next to the programs, in `%LOCALAPPDATA%\Programs\rdWallpapers`.
 
-## Build & Test
+### Build from source
 
 You need Visual Studio 2022 with C++ tools, [vcpkg](https://vcpkg.io), Node.js, Rust and Inno Setup 6.
 
@@ -80,12 +92,6 @@ npm ci --prefix ui
 
 The setup file is written to `installer\Output`. See [CONTRIBUTING.md](CONTRIBUTING.md) for tests.
 
-## Third-Party Notices
+### Licence and credits
 
-The licences of the open-source parts are listed in [THIRD-PARTY-NOTICES.txt](installer/THIRD-PARTY-NOTICES.txt).
-
-## Support
-
-rdWallpapers is free. If it's been useful, you can leave [a small tip on Ko-fi](https://ko-fi.com/rdworks). It's completely optional.
-
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)
+Licensed under the [MIT License](LICENSE). The licences of the open-source parts are listed in [THIRD-PARTY-NOTICES.txt](installer/THIRD-PARTY-NOTICES.txt).

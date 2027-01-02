@@ -3,7 +3,9 @@
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Lightweight Windows wallpaper app that gives every screen a picture or moving wallpaper that suits it, and stays out of the way.
+Picture and video wallpapers for one screen or several.
+
+Part of [rd | works](https://rd-works.github.io). No ads, no accounts, no tracking. Built with AI, tested by me.
 
 ![Setting one wide picture across two screens, then a moving wallpaper](assets/demo.gif)
 
@@ -15,7 +17,10 @@ Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum
 
 1. Right-click the zip and choose **Extract All**.
 2. Open the extracted folder and double-click `rdWallpapers-Setup-1.1.0.exe`.
-3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because the app isn't signed.
+
+**If Windows shows a warning:** Windows may say "Windows protected your PC" the first time you open it. That's because I don't have a paid signing certificate, which tells Windows who made an app. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it without offering that choice.
+
+**To check your download is the real file first,** open PowerShell in its folder and run `Get-FileHash .\rdWallpapers-*.zip`. The result should match the `sha256` code next to the file on the [release page](https://github.com/rdum89/rdWallpapers/releases/latest).
 
 ## Features
 
@@ -81,6 +86,6 @@ The licences of the open-source parts are listed in [THIRD-PARTY-NOTICES.txt](in
 
 ## Support
 
-rdWallpapers is free and open-source: no paywalls, no catch. If you enjoy it, you can leave a tip on Ko-fi. Totally optional; even a ⭐ on the repo helps!
+rdWallpapers is free. If it's been useful, you can leave [a small tip on Ko-fi](https://ko-fi.com/rdworks). It's completely optional.
 
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)

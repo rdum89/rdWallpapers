@@ -1,6 +1,7 @@
 # rdWallpapers
 
 [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/rdworks)
+[![Support on Buy Me a Coffee](https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/rdworks)
 [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue?style=flat-square)](LICENSE)
 
 Picture and video wallpapers for one screen or several.
@@ -16,7 +17,7 @@ Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rd-w
 1. Right-click the zip and choose **Extract All**.
 2. Open the extracted folder and double-click `rdWallpapers-Setup-1.1.0.exe`.
 
-**If Windows shows a warning:** Windows may say "Windows protected your PC" the first time you open it. That's because I don't have a paid signing certificate, which tells Windows who made an app. Signing costs money, so tips on [Ko-fi](https://ko-fi.com/rdworks) can go towards it. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it without offering that choice.
+**If Windows shows a warning:** Windows may say "Windows protected your PC" the first time you open it. That's because I don't have a paid signing certificate, which tells Windows who made an app. Signing costs money, so tips on [Ko-fi](https://ko-fi.com/rdworks) or [Buy Me a Coffee](https://buymeacoffee.com/rdworks) can go towards it. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it without offering that choice.
 
 **To check your download is the real file first,** open PowerShell in its folder and run `Get-FileHash .\rdWallpapers-*.zip`. The result should match the `sha256` code next to the file on the [release page](https://github.com/rd-works/rdWallpapers/releases/latest).
 
@@ -65,7 +66,7 @@ Uninstalling puts your old wallpaper back. If you have deleted that picture, you
 
 ## Support
 
-rdWallpapers is free. If it's been useful, you can [support it on Ko-fi](https://ko-fi.com/rdworks). It's completely optional.
+rdWallpapers is free. If it's been useful, you can support it on [Ko-fi](https://ko-fi.com/rdworks) or [Buy Me a Coffee](https://buymeacoffee.com/rdworks). It's completely optional.
 
 ## Technical details
 

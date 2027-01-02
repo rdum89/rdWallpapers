@@ -29,7 +29,7 @@ Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum
 
 ## Compared with Windows
 
-Windows has picture slideshows. rdWallpapers adds moving wallpapers, lets you preview a picture on your screens first, and can spread one moving wallpaper across all of them. Lively Wallpaper is a good free alternative that can also use web pages as wallpaper.
+Windows has picture slideshows. rdWallpapers adds moving wallpapers, lets you preview a picture on your screens first, and can spread one moving wallpaper across all of them.
 
 **Light on your PC:** moving wallpapers stop when a window covers the screen, during full-screen games and in battery saver.
 

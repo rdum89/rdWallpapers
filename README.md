@@ -11,14 +11,14 @@ Part of [rd | works](https://rd-works.github.io). No ads, no accounts, no tracki
 
 ## Download
 
-Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rdum89/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
+Get `rdWallpapers-1.1.0-win-x64.zip` from the [Releases](https://github.com/rd-works/rdWallpapers/releases/latest) page. It works on 64-bit Windows 10 (version 1809 or later) and Windows 11, and doesn't need an administrator.
 
 1. Right-click the zip and choose **Extract All**.
 2. Open the extracted folder and double-click `rdWallpapers-Setup-1.1.0.exe`.
 
 **If Windows shows a warning:** Windows may say "Windows protected your PC" the first time you open it. That's because I don't have a paid signing certificate, which tells Windows who made an app. Signing costs money, so tips on [Ko-fi](https://ko-fi.com/rdworks) can go towards it. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows may block it without offering that choice.
 
-**To check your download is the real file first,** open PowerShell in its folder and run `Get-FileHash .\rdWallpapers-*.zip`. The result should match the `sha256` code next to the file on the [release page](https://github.com/rdum89/rdWallpapers/releases/latest).
+**To check your download is the real file first,** open PowerShell in its folder and run `Get-FileHash .\rdWallpapers-*.zip`. The result should match the `sha256` code next to the file on the [release page](https://github.com/rd-works/rdWallpapers/releases/latest).
 
 ## What it does
 
